@@ -129,13 +129,13 @@ pub async fn create_oidc_client(
                 }
                 Err(e) => {
                     error!("Error while creating OIDC client: {e}");
-                    return Err(error_message);
+                    Err(error_message)
                 }
             }
         }
         Err(e) => {
             error!("Error while processing OIDC issuer url: {e}");
-            return Err(error_message);
+            Err(error_message)
         }
     }
 }
