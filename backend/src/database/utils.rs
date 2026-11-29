@@ -85,7 +85,7 @@ pub(crate) fn cleanup(
 
     if use_wal_mode
         && matches!(
-            db.query_one("PRAGMA wal_checkpoint(RESTART)", (), |row| {
+            db.query_one("PRAGMA wal_checkpoint(PASSIVE)", (), |row| {
                 row.get::<usize, isize>(1)
             }),
             Err(_) | Ok(-1)
