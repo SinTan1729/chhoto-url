@@ -55,7 +55,7 @@ build mode="debug":
     esac
 
 audit:
-    cargo audit || true
+    cargo audit
 
 check:
     cd backend && cargo clippy

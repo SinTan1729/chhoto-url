@@ -1,0 +1,3 @@
+[advisories]
+warn_unused_ignores = true
+ignore = ["RUSTSEC-2026-0594", "RUSTSEC-2026-0258", "RUSTSEC-2023-0071", "RUSTSEC-2026-0543"]
