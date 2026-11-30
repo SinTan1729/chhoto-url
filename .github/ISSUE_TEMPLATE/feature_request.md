@@ -1,9 +1,10 @@
 ---
 name: Feature request
 about: Suggest an idea for this project
-title: "[FR] "
-labels: "feature-request"
-assignees: "SinTan1729"
+title: '[FR] '
+labels: 'feature-request'
+type: 'Feature'
+assignees: 'SinTan1729'
 ---
 
 **Is your feature request related to a problem? Please describe.**

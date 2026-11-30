@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2023-2026 Sayantan Santra <sayantan.santra689@gmail.com>
 # SPDX-License-Identifier: MIT
 
-blank_issues_enabled: false
+blank_issues_enabled: true
 contact_links:
   - name: GitHub Community Support
     url: https://github.com/SinTan1729/chhoto-url/discussions

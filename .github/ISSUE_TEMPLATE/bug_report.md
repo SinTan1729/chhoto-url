@@ -1,9 +1,10 @@
 ---
 name: Bug report
-about: Create a report to help us improve
-title: "[Bug] "
-labels: "bug"
-assignees: "SinTan1729"
+about: Create a bug report
+title: '[Bug] '
+labels: 'bug'
+type: 'Bug'
+assignees: 'SinTan1729'
 ---
 
 **Describe the bug**
