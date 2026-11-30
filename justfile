@@ -13,30 +13,29 @@ fixup:
     git commit --fixup HEAD
     GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash HEAD~2
 
-merge:
+merge mode="":
     #!/bin/sh
-    set -eu
-    trap 'git switch dev' EXIT
-    git switch main
-    git merge dev
+    if [ "{{ mode }}" = "squash" ]; then
+        set -eu
+        git switch main
+        trap 'git switch dev' EXIT
 
-merge-squash:
-    #!/bin/sh
-    set -eu
-    git switch main
-    trap 'git switch dev' EXIT
-
-    printf 'Commit message: '
-    IFS= read -r MSG
-    git merge --squash dev
-    {
-        printf '%s\n\n' "$MSG"
-        git log --reverse HEAD..dev --format='- %s%n%n  %b'
-    } | git commit -F -
+        printf 'Commit message: '
+        IFS= read -r MSG
+        git merge --squash dev
+        {
+            printf '%s\n\n' "$MSG"
+            git log --reverse HEAD..dev --format='- %s%n%n  %b'
+        } | git commit -F -
+    else
+        set -eu
+        trap 'git switch dev' EXIT
+        git switch main
+         git merge dev
+    fi
 
 short_sha := `git rev-parse --short HEAD`
 target := "x86_64-unknown-linux-musl"
-# Build the application in debug or release mode.
 build mode="debug":
     #!/bin/sh
     set -eu
@@ -63,11 +62,34 @@ check:
 test: check audit
     CARGO_GIT_COMMIT={{ short_sha }} cargo test --locked --target {{ target }}
 
-podman-clean:
-    podman image prune -f
+podman task="test" mode="debug":
+    #!/bin/sh
+    case "{{ task }}" in
+        "clean")
+            podman image prune -f
+            ;;
+        "stop")
+            set -eu
+            ids="$(podman ps -aq --filter 'name=^chhoto-url$')"
+            if [ -n "$ids" ]; then
+                printf '%s\n' "$ids" | xargs podman stop
+                printf '%s\n' "$ids" | xargs podman rm
+            fi
+            ;;
+        "run")
+            just _podman-run {{ mode }}
+            ;;
+        "build")
+            just _podman-build {{ mode }}
+            ;;
+        "test")
+            just test
+            just _podman-build {{ mode }}
+            just _podman-run {{ mode }}
+            ;;
+    esac
 
-# Build the matching application first, then its container image.
-podman-build mode="debug": (build mode)
+_podman-build mode="debug": (build mode)
     #!/bin/sh
     set -eu
     case "{{ mode }}" in
@@ -83,17 +105,7 @@ podman-build mode="debug": (build mode)
             ;;
     esac
 
-podman-stop:
-    #!/bin/sh
-    set -eu
-    ids="$(podman ps -aq --filter 'name=^chhoto-url$')"
-    if [ -n "$ids" ]; then
-        printf '%s\n' "$ids" | xargs podman stop
-        printf '%s\n' "$ids" | xargs podman rm
-    fi
-
-# Run a locally built image, or pull and run the development image from GHCR.
-podman-run mode="debug": podman-stop
+_podman-run mode="debug": (podman "stop")
     #!/bin/sh
     set -eu
 
@@ -121,19 +133,23 @@ podman-run mode="debug": podman-stop
     podman run "$@" -d "$image"
     podman logs chhoto-url -f
 
-reset-db: podman-stop
+reset-db: (podman "stop")
     rm -f testing-data/urls.sqlite-shm testing-data/urls.sqlite-wal
     cp testing-data/urls1.sqlite testing-data/urls.sqlite
 
-podman-test mode="debug": test (podman-build mode) (podman-run mode)
-
-upgrade-deps-pre:
-    cargo upgrade --verbose
-    cargo update --verbose
-    git add backend/Cargo.toml Cargo.lock
-    git commit -m "chore: Updated deps"
-
-upgrade-deps: upgrade-deps-pre test
+upgrade item="deps":
+    #!/bin/sh
+    if [ "{{ item }}" = "version" ]; then
+        cargo update -p chhoto-url --verbose
+        git add Cargo.toml Cargo.lock
+        git commit -m "build: Bumped version to {{ conf_tag }}"
+    else
+        cargo upgrade --verbose
+        cargo update --verbose
+        just test
+        git add backend/Cargo.toml Cargo.lock
+        git commit -m "chore: Updated deps"
+    fi
 
 conf_tag := `sed -rn 's/^version = "(.+)"$/\1/p' Cargo.toml`
 last_tag := `git describe --tags --abbrev=0`
@@ -150,12 +166,7 @@ tag:
         fi
     fi
 
-upgrade-version:
-    cargo update -p chhoto-url --verbose
-    git add Cargo.toml Cargo.lock
-    git commit -m "build: Bumped version to {{ conf_tag }}"
-
-clean: podman-stop
+clean: (podman "stop")
     @echo "Cleaning up..."
     cargo clean
 
