@@ -396,7 +396,6 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
     let oidc_issuer_url = var("CHHOTO_OIDC_ISSUER_URL")
         .ok()
         .map(|s| remove_surrounding_quotes(s.trim()))
-        .map(|s| remove_trailing_slash(&s))
         .filter(|s| !s.is_empty())
         .filter(|_| {
             if site_url.is_none() {
