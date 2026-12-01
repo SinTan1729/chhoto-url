@@ -247,6 +247,7 @@ impl FromRequest for Auth {
         let api_key = data.config.api_key.clone();
         let no_password = data.config.password.is_none();
         let no_oidc = data.oidc_data.is_none();
+        let frontend_disabled = data.config.disable_frontend;
 
         Box::pin(async move {
             let api_result = is_api_ok(req.headers(), api_key, data.clone()).await;
@@ -257,6 +258,16 @@ impl FromRequest for Auth {
 
             if api_result.error {
                 return Ok(Auth::InvalidAPIKey { result: api_result });
+            }
+
+            if frontend_disabled {
+                return Ok(Auth::None {
+                    result: JSONResponse {
+                        success: false,
+                        error: true,
+                        reason: "Frontend is disabled.".to_string(),
+                    },
+                });
             }
 
             if no_password && no_oidc {
