@@ -45,15 +45,15 @@ pub(crate) fn cleanup(
     let mut total_deleted = 0;
     let tx = db
         .transaction()
-        .map_err(|_| "Error opening SQL transaction".to_string())?;
+        .map_err(|_| "Error opening SQL transaction")?;
     {
         let mut statement = tx
             .prepare_cached(queries::CLEANUP_BATCH)
-            .map_err(|_| "Error preparing SQL statement.".to_string())?;
+            .map_err(|_| "Error preparing SQL statement.")?;
         while Instant::now() < deadline || first_run {
             let deleted = statement
                 .execute(named_params! { ":now": now })
-                .map_err(|_| "Error cleaning expired links.".to_string())?;
+                .map_err(|_| "Error cleaning expired links.")?;
 
             total_deleted += deleted;
 
@@ -62,8 +62,7 @@ pub(crate) fn cleanup(
             }
         }
     }
-    tx.commit()
-        .map_err(|_| "Error committinng transaction.".to_string())?;
+    tx.commit().map_err(|_| "Error committinng transaction.")?;
     let time_taken = start.elapsed().as_secs_f32() * 1000.0;
     match total_deleted {
         0 => info!("No expired links were found."),
@@ -77,7 +76,7 @@ pub(crate) fn cleanup(
             named_params! { ":now": now },
             |row| row.get(0),
         )
-        .map_err(|_| "Error checking for expired links.".to_string())?;
+        .map_err(|_| "Error checking for expired links.")?;
 
     if leftovers && attempt < 2 {
         return Ok(true);
@@ -100,6 +99,16 @@ pub(crate) fn cleanup(
             .is_err()
     {
         return Err("Failed to optimize FTS index".to_string());
+    }
+
+    if db
+        .query_one("PRAGMA quick_check(urls)", (), |row| {
+            row.get::<usize, String>(0)
+        })
+        .map_err(|_| "Unable to perform quick integrity check.")?
+        != "ok"
+    {
+        return Err("Quick integrity check failed.".to_string());
     }
 
     let link_count: i64 = db
@@ -138,8 +147,7 @@ pub(crate) fn manage_backups(
 
     let backup_dir = parent.join("backups");
 
-    fs::create_dir_all(&backup_dir)
-        .map_err(|_| "Failed to create backup directory.".to_string())?;
+    fs::create_dir_all(&backup_dir).map_err(|_| "Failed to create backup directory.")?;
 
     let (suffix, retain) = match backup_type {
         BackupType::Init => {
@@ -150,7 +158,7 @@ pub(crate) fn manage_backups(
             let today = Timestamp::now().strftime("%Y-%m-%d");
             let prefix = format!("{db_name}.daily.{today}");
             if fs::read_dir(&backup_dir)
-                .map_err(|_| "Error checking existing backups.".to_string())?
+                .map_err(|_| "Error checking existing backups.")?
                 .filter_map(Result::ok)
                 .any(|entry| {
                     entry
@@ -168,19 +176,27 @@ pub(crate) fn manage_backups(
         }
     };
 
-    let db = database::open_db(db_link, true).map_err(|_| crate::RO_DB_OPEN_ERROR)?;
-    db.backup::<_, _, _>(
-        "main",
-        backup_dir
-            .join(format!(
-                "{db_name}.{suffix}.{}",
-                Timestamp::now().strftime("%Y-%m-%dT%H-%M-%SZ")
-            ))
-            .to_string_lossy()
-            .as_ref(),
-        NO_PROGRESS,
-    )
-    .map_err(|_| "There was an error while creating the backup.".to_string())?;
+    {
+        let db = database::open_db(db_link, true).map_err(|_| crate::RO_DB_OPEN_ERROR)?;
+        let bk_db_path = backup_dir.join(format!(
+            "{db_name}.{suffix}.{}",
+            Timestamp::now().strftime("%Y-%m-%dT%H-%M-%SZ")
+        ));
+        db.backup("main", &bk_db_path, NO_PROGRESS)
+            .map_err(|_| "There was an error while creating the backup.")?;
+
+        let bk_db = database::open_db(&bk_db_path, true).map_err(|_| crate::RO_DB_OPEN_ERROR)?;
+        if bk_db
+            .query_one("PRAGMA integrity_check", (), |row| {
+                row.get::<usize, String>(0)
+            })
+            .map_err(|_| "Unable to perform integrity check of backup.")?
+            != "ok"
+        {
+            fs::remove_file(&bk_db_path).map_err(|_| "Error deleting bad backup.")?;
+            return Err("Backup failed integrity check.".to_string());
+        }
+    }
 
     fn matching_backups(dir: &Path, prefix: &str) -> std::io::Result<Vec<PathBuf>> {
         let mut paths = fs::read_dir(dir)?
