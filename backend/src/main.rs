@@ -81,7 +81,18 @@ async fn main() -> Result<()> {
     let config = config::read().unwrap_or_else(|e| utils::print_error_and_exit(e, None));
     let init_config = config::read_init();
     // ArcMutex is necessary since the writer is shared across threads
-    let writer = Mutex::new(database::open_db(&config.db_location, false).expect(RW_DB_OPEN_ERROR));
+    let writer = Mutex::new(
+        database::open_db(&config.db_location, false).unwrap_or_else(|err| {
+            error!("{err}");
+            utils::print_error_and_exit(
+                ErrorMessage {
+                    code: 2,
+                    message: RW_DB_OPEN_ERROR.to_string(),
+                },
+                None,
+            )
+        }),
+    );
 
     // Initialize the database and perform migrations
     if let Err(e) = database::init_db(

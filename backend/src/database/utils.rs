@@ -3,7 +3,7 @@
 
 use jiff::Timestamp;
 use log::{debug, error, info, warn};
-use rusqlite::{Connection, Error, OpenFlags, backup::NO_PROGRESS, named_params};
+use rusqlite::{Connection, Error, OpenFlags, backup::NO_PROGRESS, ffi, named_params};
 use std::{
     collections::HashSet,
     fs,
@@ -531,6 +531,17 @@ pub(crate) fn open_db(path: &PathBuf, read_only: bool) -> Result<Connection, Err
     let conn = Connection::open_with_flags(path, flags)
         .inspect_err(|err| error!("Error while opening database: {err}"))?;
     conn.busy_timeout(Duration::from_secs(5))?;
+    if !read_only
+        && conn.query_one("PRAGMA integrity_check", (), |row| {
+            row.get::<usize, String>(0)
+        })? != "ok"
+    {
+        error!("Database integrity check failed.");
+        return Err(Error::SqliteFailure(
+            ffi::Error::new(ffi::SQLITE_CORRUPT),
+            Some("Database integrity check failed".to_string()),
+        ));
+    }
     Ok(conn)
 }
 
