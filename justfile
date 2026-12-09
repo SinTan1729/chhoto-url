@@ -143,6 +143,7 @@ upgrade item="deps":
         cargo update -p chhoto-url --verbose
         git add Cargo.toml Cargo.lock
         git commit -m "build: Bumped version to {{ conf_tag }}"
+        just tag
     else
         cargo upgrade --verbose
         cargo update --verbose
