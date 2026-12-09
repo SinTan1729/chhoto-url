@@ -208,7 +208,8 @@ pub(crate) fn manage_backups(
             .filter(|path| {
                 path.file_name()
                     .and_then(|name| name.to_str())
-                    .is_some_and(|name| name.starts_with(prefix))
+                    // Ignore -shm and -wal files
+                    .is_some_and(|name| name.starts_with(prefix) && name.ends_with("Z"))
             })
             .map(|path| Ok((path.metadata()?.modified()?, path)))
             .collect::<std::io::Result<Vec<_>>>()?;
