@@ -67,24 +67,23 @@ pub(crate) type OidcClient<
 pub async fn create_oidc_client(
     config: &Config,
 ) -> Result<(reqwest::Client, OidcClient), ErrorMessage> {
-    let no_error = ErrorMessage {
-        code: 0,
-        message: String::new(),
-    };
     let error_message = ErrorMessage {
         code: 1,
         message: "Chhoto URL exit due to bad OIDC details!".to_string(),
     };
     let Some(issuer_url) = config.oidc_issuer_url.clone() else {
-        return Err(no_error);
+        return Err(ErrorMessage {
+            code: 0,
+            message: String::new(),
+        });
     };
     let Some(client_id) = config.oidc_client_id.clone() else {
         warn!("OIDC Client ID must be non empty.");
-        return Err(no_error);
+        return Err(error_message);
     };
     let Some(client_secret) = config.oidc_client_secret.clone() else {
         warn!("OIDC Client Secret must be non empty.");
-        return Err(no_error);
+        return Err(error_message);
     };
 
     match IssuerUrl::new(issuer_url) {
