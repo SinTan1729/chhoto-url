@@ -222,6 +222,11 @@ pub(crate) fn manage_backups(
         .map_err(|_| "Error getting old backups.")?;
     for path in backups.iter().rev().skip(retain) {
         fs::remove_file(path).map_err(|_| "Error cleaning old backups.")?;
+        for suffix in ["-shm", "-wal"] {
+            let mut sidecar = path.as_os_str().to_owned();
+            sidecar.push(suffix);
+            let _ = fs::remove_file(&sidecar);
+        }
     }
 
     debug!(
