@@ -28,7 +28,7 @@ nanorand = "0.8.0"
 openidconnect = "4.1.0"
 r2d2 = "0.8.10"
 regex = "1.13.2"
-rusqlite = { version = "0.43.0", features = ["backup", "bundled"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive", "rc"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"

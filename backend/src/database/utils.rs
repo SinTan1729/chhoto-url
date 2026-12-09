@@ -3,7 +3,7 @@
 
 use jiff::Timestamp;
 use log::{debug, error, info, warn};
-use rusqlite::{Connection, Error, OpenFlags, backup::NO_PROGRESS, ffi, named_params};
+use rusqlite::{Connection, Error, OpenFlags, ffi, named_params};
 use std::{
     collections::HashSet,
     fs,
@@ -182,8 +182,11 @@ pub(crate) fn manage_backups(
             "{db_name}.{suffix}.{}",
             Timestamp::now().strftime("%Y-%m-%dT%H-%M-%SZ")
         ));
-        db.backup("main", &bk_db_path, NO_PROGRESS)
-            .map_err(|_| "There was an error while creating the backup.")?;
+        db.execute(
+            "VACUUM INTO :db",
+            named_params! {":db": bk_db_path.clone().into_os_string().to_str()},
+        )
+        .map_err(|_| "There was an error while creating the backup.")?;
 
         let bk_db = database::open_db(&bk_db_path, true).map_err(|_| crate::RO_DB_OPEN_ERROR)?;
         if bk_db
