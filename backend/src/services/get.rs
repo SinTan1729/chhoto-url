@@ -247,6 +247,13 @@ async fn oidc_redirect(auth: Auth, data: web::Data<AppState>, req: HttpRequest) 
             .body("Internal server error.");
     };
     let client = oidc.oidc_client.clone().set_redirect_uri(url);
+    let secrets = &mut oidc.states;
+    if !oidc_queue_available(secrets) {
+        warn!("OIDC login queue is full.");
+        return HttpResponse::InternalServerError()
+            .content_type(TEXT_PLAIN)
+            .body("OIDC login is temporarily unavailable.");
+    }
     if matches!(auth, Auth::ValidSession) {
         return oidc_redirect_once(&origin).finish();
     }
@@ -270,14 +277,6 @@ async fn oidc_redirect(auth: Auth, data: web::Data<AppState>, req: HttpRequest) 
     let (auth_url, csrf_token, nonce) = client.set_pkce_challenge(pkce_challenge).url();
     let state = csrf_token.into_secret();
 
-    let secrets = &mut oidc.states;
-    info!("{}", secrets.len());
-    if secrets.len() >= SECRETS_MAX_LEN && !clean_expired_secrets(secrets) {
-        warn!("OIDC login queue is full.");
-        return HttpResponse::InternalServerError()
-            .content_type(TEXT_PLAIN)
-            .body("OIDC login is temporarily unavailable.");
-    }
     secrets.insert(
         state,
         (
@@ -291,9 +290,12 @@ async fn oidc_redirect(auth: Auth, data: web::Data<AppState>, req: HttpRequest) 
     oidc_redirect_once(auth_url.as_str()).finish()
 }
 
-fn clean_expired_secrets(
+fn oidc_queue_available(
     secrets: &mut HashMap<String, (Timestamp, PkceCodeVerifier, Nonce)>,
 ) -> bool {
+    if secrets.len() < SECRETS_MAX_LEN {
+        return true;
+    }
     let now = Timestamp::now();
     secrets.retain(|_, (ttl, _, _)| now < *ttl);
     secrets.len() < SECRETS_MAX_LEN
