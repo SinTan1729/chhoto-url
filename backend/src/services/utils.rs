@@ -24,6 +24,7 @@ use std::{
     collections::HashSet,
     env,
     sync::{Arc, Mutex},
+    time::Duration,
 };
 use tokio::sync::Semaphore;
 use url::Url;
@@ -377,7 +378,8 @@ pub(super) async fn oidc_verify(
             return Err("State mismatch.".to_string());
         };
 
-        if ttl < Timestamp::now() {
+        // Allow 5 minutes TTL when not under load
+        if ttl < Timestamp::now() + Duration::from_mins(4) {
             return Err("OIDC login window expired.".to_string());
         }
 
