@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2023-2026 Sayantan Santra <sayantan.santra689@gmail.com>
 // SPDX-License-Identifier: MIT
 
+use jiff::Timestamp;
 use log::{error, info, warn};
 use openidconnect::{
     AdditionalClaims, Client, ClientId, ClientSecret, EmptyExtraTokenFields, EndpointMaybeSet,
@@ -142,5 +143,5 @@ pub async fn create_oidc_client(
 pub(crate) struct OidcData {
     pub(crate) http_client: reqwest::Client,
     pub(crate) oidc_client: OidcClient,
-    pub(crate) states: HashMap<String, (PkceCodeVerifier, Nonce)>,
+    pub(crate) states: HashMap<String, (Timestamp, PkceCodeVerifier, Nonce)>,
 }

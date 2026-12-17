@@ -11,6 +11,7 @@ use actix_web::{
     },
     web,
 };
+use jiff::Timestamp;
 use log::{debug, error, warn};
 use nanorand::{Rng, tls::TlsWyRand};
 use openidconnect::{
@@ -372,9 +373,13 @@ pub(super) async fn oidc_verify(
             return Err("Something went wrong!".to_string());
         };
 
-        let Some((verifier, nonce)) = oidc.states.remove(state) else {
+        let Some((ttl, verifier, nonce)) = oidc.states.remove(state) else {
             return Err("State mismatch.".to_string());
         };
+
+        if ttl < Timestamp::now() {
+            return Err("OIDC login window expired.".to_string());
+        }
 
         (
             verifier,

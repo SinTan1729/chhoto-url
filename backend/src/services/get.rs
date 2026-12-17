@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2023-2026 Sayantan Santra <sayantan.santra689@gmail.com>
 // SPDX-License-Identifier: MIT
 
+use std::{collections::HashMap, time::Duration};
+
 use actix_web::{
     HttpRequest, HttpResponse, Responder,
     body::BoxBody,
@@ -11,9 +13,11 @@ use actix_web::{
     mime::{APPLICATION_JSON, TEXT_PLAIN},
     web::{self, Redirect, ServiceConfig, get},
 };
+use jiff::Timestamp;
 use log::{debug, error, info, trace, warn};
 use openidconnect::{
-    CsrfToken, Nonce, PkceCodeChallenge, RedirectUrl, Scope, core::CoreAuthenticationFlow,
+    CsrfToken, Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
+    core::CoreAuthenticationFlow,
 };
 use tokio::task::spawn_blocking;
 
@@ -44,6 +48,8 @@ pub(super) fn oidc_routes(cfg: &mut ServiceConfig) {
     cfg.route("/login", get().to(oidc_redirect))
         .route("/callback", get().to(oidc_callback));
 }
+
+const SECRETS_MAX_LEN: usize = 512;
 
 // Return all active links
 async fn getall(
@@ -265,10 +271,32 @@ async fn oidc_redirect(auth: Auth, data: web::Data<AppState>, req: HttpRequest) 
     let state = csrf_token.into_secret();
 
     let secrets = &mut oidc.states;
-    secrets.insert(state, (pkce_verifier, nonce));
+    info!("{}", secrets.len());
+    if secrets.len() >= SECRETS_MAX_LEN && !clean_expired_secrets(secrets) {
+        warn!("OIDC login queue is full.");
+        return HttpResponse::InternalServerError()
+            .content_type(TEXT_PLAIN)
+            .body("OIDC login is temporarily unavailable.");
+    }
+    secrets.insert(
+        state,
+        (
+            Timestamp::now() + Duration::from_mins(1),
+            pkce_verifier,
+            nonce,
+        ),
+    );
 
     debug!("Attempting OIDC login.");
     oidc_redirect_once(auth_url.as_str()).finish()
+}
+
+fn clean_expired_secrets(
+    secrets: &mut HashMap<String, (Timestamp, PkceCodeVerifier, Nonce)>,
+) -> bool {
+    let now = Timestamp::now();
+    secrets.retain(|_, (ttl, _, _)| now < *ttl);
+    secrets.len() < SECRETS_MAX_LEN
 }
 
 //OIDC callback
@@ -321,10 +349,12 @@ async fn oidc_callback(
     .await
     {
         warn!("Failed OIDC login: {e}");
-        return HttpResponse::Forbidden().body(if e.as_str() == "Custom claim mismatch." {
-            "You don't have enough permissions."
-        } else {
-            "OIDC login failed."
+        return HttpResponse::Forbidden().body(match e.as_str() {
+            "Custom claim mismatch." => "You don't have enough permissions.",
+            "OIDC login window expired." => {
+                "Login window expired. You need to complete login within 1 minute."
+            }
+            _ => "OIDC login failed.",
         });
     }
 
