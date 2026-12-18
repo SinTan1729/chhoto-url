@@ -379,7 +379,7 @@ pub(super) async fn oidc_verify(
         };
 
         // Allow 5 minutes TTL when not under load
-        if ttl < Timestamp::now() + Duration::from_mins(4) {
+        if ttl + Duration::from_mins(4) < Timestamp::now() {
             return Err("OIDC login window expired.".to_string());
         }
 
