@@ -598,7 +598,7 @@ const create_tr = (i, row) => {
   longTD.appendChild(div);
 
   const shortlink = row['shortlink'];
-  tr.id = shortlink;
+  tr.id = `row-${shortlink}`;
   const shortTD = create_td(
     `<a href="${SITE_URL}/${shortlink}" target="_blank">${shortlink}</a>`,
   );
