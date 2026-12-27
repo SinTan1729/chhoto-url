@@ -296,12 +296,26 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
                 info!("Secure API key was provided.");
             }
         })
-        .map(|s| Credential::parse(s, &api_key_hash_algorithm, "API Key"))
+        .map(|s| {
+            let s = if password_hash_algorithm.is_some() {
+                remove_surrounding_quotes(&s)
+            } else {
+                s
+            };
+            Credential::parse(s, &api_key_hash_algorithm, "API Key")
+        })
         .transpose()?;
 
     let password = read_config_wrapper("CHHOTO_PASSWORD", "password")
         .filter(|s| !s.trim().is_empty())
-        .map(|s| Credential::parse(s, &password_hash_algorithm, "Password"))
+        .map(|s| {
+            let s = if password_hash_algorithm.is_some() {
+                remove_surrounding_quotes(&s)
+            } else {
+                s
+            };
+            Credential::parse(s, &password_hash_algorithm, "Password")
+        })
         .transpose()
         .inspect_err(|_| warn!("No password was provided!"))?;
 
@@ -403,28 +417,28 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
             }
             site_url.is_some()
         })
-        .filter(|u| match Url::parse(u) {
-            Ok(u) => {
-                if u.scheme() == "https" {
-                    true
-                } else {
-                    warn!("OIDC Issuer URL must be HTTPS.");
-                    false
-                }
+        .map(|u| {
+            let parsed = Url::parse(&u).map_err(|_| ErrorMessage {
+                code: 1,
+                message: "Invalid OIDC Issuer URL was provided.".to_string(),
+            })?;
+            if parsed.scheme() != "https" {
+                return Err(ErrorMessage {
+                    code: 1,
+                    message: "OIDC Issuer URL must be HTTPS.".to_string(),
+                });
             }
-            Err(_) => {
-                warn!("Invalid OIDC Issuer URL was provided.");
-                false
-            }
+            Ok(u)
         })
-        .inspect(|u| {
-            info!("Enabling OIDC with issuer url: {u}");
-            oidc_allowed_origins.insert(
-                site_url
-                    .clone()
-                    .expect("Site URL must be non empty at this point."),
-            );
-        });
+        .transpose()?;
+    if let Some(ref u) = oidc_issuer_url {
+        info!("Enabling OIDC with issuer url: {u}");
+        oidc_allowed_origins.insert(
+            site_url
+                .clone()
+                .expect("Site URL must be non empty at this point."),
+        );
+    }
     let oidc_client_id = var("CHHOTO_OIDC_CLIENT_ID")
         .ok()
         .map(|s| remove_surrounding_quotes(s.trim()))
