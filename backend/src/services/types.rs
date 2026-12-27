@@ -5,6 +5,8 @@ use std::collections::HashSet;
 
 use serde::{Deserialize, Serialize};
 
+use crate::auth::ApiKeyPermissions;
+
 // Error types
 #[derive(Clone)]
 pub(crate) enum ChhotoError {
@@ -34,6 +36,15 @@ pub(crate) struct JSONResponse {
     pub(crate) success: bool,
     pub(crate) error: bool,
     pub(crate) reason: String,
+}
+impl JSONResponse {
+    pub(crate) fn no_permission() -> Self {
+        Self {
+            success: false,
+            error: true,
+            reason: String::from("Insufficient permission."),
+        }
+    }
 }
 
 // Define JSON struct for returning backend config
@@ -105,6 +116,7 @@ pub(crate) struct GetReqParams {
 #[derive(Serialize)]
 pub(super) struct WhoamiRes {
     pub(super) admin: bool,
+    pub(super) permissions: ApiKeyPermissions,
     pub(super) public_mode_enabled: bool,
     pub(super) password_enabled: bool,
     pub(super) oidc_enabled: bool,

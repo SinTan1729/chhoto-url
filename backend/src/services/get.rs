@@ -22,14 +22,14 @@ use tokio::task::spawn_blocking;
 
 use crate::{
     AppState,
-    auth::{Auth, gen_cookie},
+    auth::{ApiKeyPermissions, Auth, gen_cookie},
     background::{HitUpdate, acquire_permit},
     database,
     services::{
         types::{
             BackendConfig,
             ChhotoError::{self, ClientError, ServerError},
-            GetReqParams, OidcCallbackParams, WhoamiRes,
+            GetReqParams, JSONResponse, OidcCallbackParams, WhoamiRes,
         },
         utils::{self, derive_origin_info, oidc_queue_available, oidc_redirect_once},
     },
@@ -58,9 +58,10 @@ async fn getall(
         Auth::None { result: _ } => HttpResponse::Unauthorized()
             .content_type(TEXT_PLAIN)
             .body("Unauthorized"),
-        Auth::InvalidAPIKey { result } => HttpResponse::Unauthorized()
-            .content_type(TEXT_PLAIN)
-            .body(result.reason),
+        Auth::InvalidAPIKey { result } => HttpResponse::Unauthorized().json(result),
+        Auth::ValidAPIKey { permissions } if !permissions.create => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
+        }
         _ => {
             let server_error = HttpResponse::InternalServerError()
                 .content_type(TEXT_PLAIN)
@@ -117,11 +118,20 @@ async fn version() -> HttpResponse {
 async fn whoami(data: web::Data<AppState>, req: HttpRequest, auth: Auth) -> HttpResponse {
     trace!("Whoami was queried.");
     let config = &data.config;
+    let (admin, permissions) = match auth {
+        Auth::ValidSession => (true, ApiKeyPermissions::ALL),
+        Auth::ValidAPIKey { permissions } => (permissions == ApiKeyPermissions::ALL, permissions),
+        Auth::InvalidAPIKey { .. } => (false, ApiKeyPermissions::NONE),
+        Auth::None { .. } => (false, ApiKeyPermissions::NONE),
+        Auth::NoAuthNeeded => (true, ApiKeyPermissions::ALL),
+    };
+
     if Accept::parse(&req)
         .is_ok_and(|accept| accept.iter().any(|item| item.item == APPLICATION_JSON))
     {
         let res = WhoamiRes {
-            admin: matches!(auth, Auth::ValidSession | Auth::ValidAPIKey),
+            admin,
+            permissions,
             public_mode_enabled: config.public_mode,
             password_enabled: config.password.is_some(),
             oidc_enabled: data.oidc_data.is_some(),
@@ -129,7 +139,7 @@ async fn whoami(data: web::Data<AppState>, req: HttpRequest, auth: Auth) -> Http
         HttpResponse::Ok().json(res)
         // Deprecated: Compatibility mode for older versions, might be removed in a later major release
     } else {
-        let res = if matches!(auth, Auth::ValidSession | Auth::ValidAPIKey) {
+        let res = if admin {
             "admin"
         } else if config.public_mode {
             "public"
@@ -160,7 +170,11 @@ async fn getconfig(auth: Auth, data: web::Data<AppState>) -> HttpResponse {
         HttpResponse::Ok().json(backend_config)
     };
     match auth {
-        Auth::ValidSession | Auth::ValidAPIKey | Auth::NoAuthNeeded => ok_response(),
+        Auth::ValidSession | Auth::NoAuthNeeded => ok_response(),
+        Auth::ValidAPIKey { permissions } if permissions.config => ok_response(),
+        Auth::ValidAPIKey { .. } => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
+        }
         Auth::None { result } | Auth::InvalidAPIKey { result } => {
             if data.config.public_mode {
                 ok_response()
