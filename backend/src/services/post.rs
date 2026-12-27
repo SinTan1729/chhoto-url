@@ -7,7 +7,6 @@ use actix_web::{
     web::{self, ServiceConfig, post},
 };
 use log::{error, info, warn};
-use std::rc::Rc;
 use tokio::task::spawn_blocking;
 
 use crate::{
@@ -38,16 +37,26 @@ async fn add_links(
 ) -> HttpResponse {
     const SERVER_ERROR_RES: &str = "Something went wrong when adding the link.";
     let config = &data.config;
-    let cookie_response = async |public_mode| {
-        let Ok(mut writer) = data.writer.lock() else {
-            error!("{}", crate::DB_MUTEX_ERROR);
+    let cookie_response = async |payload: String, public_mode: bool| {
+        let data_clone = data.clone();
+        let Ok(permit) = acquire_permit(data.permits.db.clone()).await else {
             return HttpResponse::InternalServerError()
                 .content_type(TEXT_PLAIN)
                 .body("Internal server error.");
         };
-        let result = utils::add_links_helper(&payload, &mut writer, config, public_mode, true)
-            .and_then(|(v, _)| v.into_iter().next().unwrap_or(Err(ServerError)));
-        match result {
+        match spawn_blocking(move || {
+            let _permit = permit;
+            let Ok(mut writer) = data_clone.writer.lock() else {
+                error!("{}", crate::DB_MUTEX_ERROR);
+                return Err(ServerError);
+            };
+            utils::add_links_helper(&payload, &mut writer, &data_clone.config, public_mode, true)
+        })
+        .await
+        .map_err(|_| ServerError)
+        .flatten()
+        .and_then(|(v, _)| v.into_iter().next().unwrap_or(Err(ServerError)))
+        {
             Ok((shorturl, _)) => HttpResponse::Created()
                 .content_type(TEXT_PLAIN)
                 .body(shorturl),
@@ -140,7 +149,7 @@ async fn add_links(
                         );
                         HttpResponse::build(status).json(response)
                     } else {
-                        let response: Rc<_> =
+                        let response: Vec<_> =
                             reply.into_iter().map(to_response).map(|(_, r)| r).collect();
                         HttpResponse::Ok().json(response)
                     }
@@ -153,10 +162,10 @@ async fn add_links(
         }
         Auth::InvalidAPIKey { result } => HttpResponse::Unauthorized().json(result),
         // If password authentication or public mode is used - keeps backwards compatibility
-        Auth::ValidSession | Auth::NoAuthNeeded => cookie_response(false).await,
+        Auth::ValidSession | Auth::NoAuthNeeded => cookie_response(payload, false).await,
         Auth::None { result: _ } => {
             if data.config.public_mode {
-                cookie_response(true).await
+                cookie_response(payload, true).await
             } else {
                 HttpResponse::Unauthorized()
                     .content_type(TEXT_PLAIN)
