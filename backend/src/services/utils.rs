@@ -15,13 +15,14 @@ use jiff::Timestamp;
 use log::{debug, error, warn};
 use nanorand::{Rng, tls::TlsWyRand};
 use openidconnect::{
-    AccessTokenHash, AuthorizationCode, OAuth2TokenResponse, RedirectUrl, TokenResponse,
+    AccessTokenHash, AuthorizationCode, Nonce, OAuth2TokenResponse, PkceCodeVerifier, RedirectUrl,
+    TokenResponse,
 };
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     env,
     sync::{Arc, Mutex},
     time::Duration,
@@ -560,6 +561,19 @@ pub(super) fn oidc_redirect_once(url: &str) -> HttpResponseBuilder {
         .insert_header((LOCATION, url))
         .insert_header((CACHE_CONTROL, "no-store, no-cache, must-revalidate"))
         .take()
+}
+
+// Manage and limit OIDC login queue
+const SECRETS_MAX_LEN: usize = 512;
+pub(super) fn oidc_queue_available(
+    secrets: &mut HashMap<String, (Timestamp, PkceCodeVerifier, Nonce)>,
+) -> bool {
+    if secrets.len() < SECRETS_MAX_LEN {
+        return true;
+    }
+    let now = Timestamp::now();
+    secrets.retain(|_, (ttl, _, _)| now < *ttl);
+    secrets.len() < SECRETS_MAX_LEN
 }
 
 // 404 error page

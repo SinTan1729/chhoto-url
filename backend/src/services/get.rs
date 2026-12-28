@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2023-2026 Sayantan Santra <sayantan.santra689@gmail.com>
 // SPDX-License-Identifier: MIT
 
-use std::{collections::HashMap, time::Duration};
+use std::time::Duration;
 
 use actix_web::{
     HttpRequest, HttpResponse, Responder,
@@ -16,8 +16,7 @@ use actix_web::{
 use jiff::Timestamp;
 use log::{debug, error, info, trace, warn};
 use openidconnect::{
-    CsrfToken, Nonce, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
-    core::CoreAuthenticationFlow,
+    CsrfToken, Nonce, PkceCodeChallenge, RedirectUrl, Scope, core::CoreAuthenticationFlow,
 };
 use tokio::task::spawn_blocking;
 
@@ -32,7 +31,7 @@ use crate::{
             ChhotoError::{self, ClientError, ServerError},
             GetReqParams, OidcCallbackParams, WhoamiRes,
         },
-        utils::{self, derive_origin_info, oidc_redirect_once},
+        utils::{self, derive_origin_info, oidc_queue_available, oidc_redirect_once},
     },
 };
 
@@ -48,8 +47,6 @@ pub(super) fn oidc_routes(cfg: &mut ServiceConfig) {
     cfg.route("/login", get().to(oidc_redirect))
         .route("/callback", get().to(oidc_callback));
 }
-
-const SECRETS_MAX_LEN: usize = 512;
 
 // Return all active links
 async fn getall(
@@ -288,17 +285,6 @@ async fn oidc_redirect(auth: Auth, data: web::Data<AppState>, req: HttpRequest) 
 
     debug!("Attempting OIDC login.");
     oidc_redirect_once(auth_url.as_str()).finish()
-}
-
-fn oidc_queue_available(
-    secrets: &mut HashMap<String, (Timestamp, PkceCodeVerifier, Nonce)>,
-) -> bool {
-    if secrets.len() < SECRETS_MAX_LEN {
-        return true;
-    }
-    let now = Timestamp::now();
-    secrets.retain(|_, (ttl, _, _)| now < *ttl);
-    secrets.len() < SECRETS_MAX_LEN
 }
 
 //OIDC callback
