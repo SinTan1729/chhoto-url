@@ -30,7 +30,11 @@ async fn basic_site_config() {
     let body = to_bytes(resp.into_body()).await.unwrap();
     assert_eq!(
         body.as_str(),
-        r#"{"admin":false,"public_mode_enabled":false,"password_enabled":true,"oidc_enabled":false}"#
+        concat!(
+            r#"{"admin":false,"permissions":{"create":false,"read":false,"#,
+            r#""list":false,"config":false,"edit":false,"delete":false},"#,
+            r#""public_mode_enabled":false,"password_enabled":true,"oidc_enabled":false}"#
+        ),
     );
     let req = test::TestRequest::get()
         .uri("/api/whoami")
@@ -79,7 +83,10 @@ async fn auth_verification() {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), 401);
     let body = to_bytes(resp.into_body()).await.unwrap();
-    assert_eq!(body.as_str(), "Wrong API key.");
+    assert_eq!(
+        body.as_str(),
+        r#"{"success":false,"error":true,"reason":"Wrong API key."}"#
+    );
 
     let status = edit_link(
         &app,
