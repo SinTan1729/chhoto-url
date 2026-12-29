@@ -59,7 +59,7 @@ async fn getall(
             .content_type(TEXT_PLAIN)
             .body("Unauthorized"),
         Auth::InvalidAPIKey { result } => HttpResponse::Unauthorized().json(result),
-        Auth::ValidAPIKey { permissions } if !permissions.create => {
+        Auth::ValidAPIKey { permissions } if !permissions.list => {
             HttpResponse::Unauthorized().json(JSONResponse::no_permission())
         }
         _ => {

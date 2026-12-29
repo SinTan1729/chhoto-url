@@ -29,7 +29,10 @@ pub(super) fn put_routes_v1(cfg: &mut ServiceConfig) {
 async fn edit_link(req: String, auth: Auth, data: web::Data<AppState>) -> HttpResponse {
     // Ok(Some(shortlink)) means hits need to be reset
     match auth {
-        Auth::ValidAPIKey | Auth::ValidSession | Auth::NoAuthNeeded => {
+        Auth::ValidAPIKey { permissions } if !permissions.edit => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
+        }
+        Auth::ValidAPIKey { .. } | Auth::ValidSession | Auth::NoAuthNeeded => {
             let data_clone = data.clone();
             let server_error = HttpResponse::InternalServerError().json(JSONResponse {
                 success: false,

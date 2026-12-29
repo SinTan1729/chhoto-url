@@ -27,7 +27,7 @@ pub(super) fn query_routes_v1(cfg: &mut ServiceConfig) {
 async fn expand(req: String, auth: Auth, data: web::Data<AppState>) -> HttpResponse {
     debug!("Expanding link {}", req);
     match auth {
-        Auth::ValidAPIKey => {
+        Auth::ValidAPIKey { permissions } if permissions.read => {
             let server_error = HttpResponse::InternalServerError().json(JSONResponse {
                 success: false,
                 error: true,
@@ -70,6 +70,9 @@ async fn expand(req: String, auth: Auth, data: web::Data<AppState>) -> HttpRespo
                     HttpResponse::BadRequest().json(body)
                 }
             }
+        }
+        Auth::ValidAPIKey { .. } => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
         }
         Auth::ValidSession | Auth::NoAuthNeeded => {
             HttpResponse::Unauthorized().json(JSONResponse {

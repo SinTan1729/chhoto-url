@@ -186,9 +186,7 @@ impl Credential {
                 }
             }),
             Self::SHA512(map) => {
-                let provided: [u8; 64] = Sha512::digest(provided.as_bytes())
-                    .try_into()
-                    .map_err(|e| warn!("Something went wrong while verfying credential: {e}"))?;
+                let provided: [u8; 64] = Sha512::digest(provided.as_bytes()).into();
                 map.get(&provided).cloned().ok_or(())
             }
             Self::Plain(value) => {
@@ -322,8 +320,8 @@ impl FromRequest for Auth {
 
         Box::pin(async move {
             match is_api_ok(req.headers(), api_key, data.clone()).await {
-                Ok(permissions) => return Ok(Auth::ValidAPIKey { permissions }),
-                Err(json) if json.error => return Ok(Auth::InvalidAPIKey { result: json }),
+                Ok(permissions) => Ok(Auth::ValidAPIKey { permissions }),
+                Err(json) if json.error => Ok(Auth::InvalidAPIKey { result: json }),
                 Err(json) => {
                     if frontend_disabled {
                         return Ok(Auth::None {

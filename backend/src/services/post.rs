@@ -69,7 +69,7 @@ async fn add_links(
         }
     };
     match auth {
-        Auth::ValidAPIKey => {
+        Auth::ValidAPIKey { permissions } if permissions.create => {
             let to_response = |res: Result<(String, i64), ChhotoError>| match res {
                 Ok((shortlink, expiry_time)) => {
                     let origin = if let Some(url) = &config.site_url {
@@ -159,6 +159,9 @@ async fn add_links(
                     HttpResponse::build(status).json(response)
                 }
             }
+        }
+        Auth::ValidAPIKey { .. } => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
         }
         Auth::InvalidAPIKey { result } => HttpResponse::Unauthorized().json(result),
         // If password authentication or public mode is used - keeps backwards compatibility

@@ -70,7 +70,7 @@ async fn delete_link(
         out
     };
     match auth {
-        Auth::ValidAPIKey => {
+        Auth::ValidAPIKey { permissions } if permissions.delete => {
             let shortlink_clone = shortlink.clone();
             let server_error = HttpResponse::InternalServerError().json(JSONResponse {
                 success: false,
@@ -114,6 +114,9 @@ async fn delete_link(
                     HttpResponse::NotFound().json(response)
                 }
             }
+        }
+        Auth::ValidAPIKey { .. } => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
         }
         Auth::InvalidAPIKey { result } => HttpResponse::Unauthorized().json(result),
         // If using password - keeps backwards compatibility
