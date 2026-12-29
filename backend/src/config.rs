@@ -297,8 +297,12 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
             }
         })
         .map(|s| {
-            let s = if password_hash_algorithm.is_some() {
-                remove_surrounding_quotes(&s)
+            let s = if api_key_hash_algorithm.is_some() {
+                let mut out = remove_surrounding_quotes(&s);
+                if api_key_hash_algorithm.as_deref() == Some("SHA512") {
+                    out.push_str(":all");
+                }
+                out
             } else {
                 s
             };
