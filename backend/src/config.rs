@@ -330,7 +330,7 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
     let api_keys = {
         let keys = [master_api_key, granular_api_keys].join(";");
         Some(keys)
-            .filter(|s| !s.is_empty())
+            .filter(|s| s.chars().filter(|c| *c != ';').count() > 0)
             .map(|keys| Credential::parse(keys, &api_key_hash_algorithm, "API Key"))
     }
     .transpose()?;
