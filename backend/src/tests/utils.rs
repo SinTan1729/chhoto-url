@@ -193,18 +193,22 @@ pub(super) async fn getall<T: Service<Request, Response = ServiceResponse, Error
     app: T,
     api_key: &Credential,
     params: &str,
-) -> Rc<[URLData]> {
+) -> (StatusCode, Rc<[URLData]>) {
     let req = test::TestRequest::get()
         .uri(&format!("/api/all?{params}"))
         .insert_header((API_HEADER, api_key))
         .to_request();
 
     let resp = test::call_service(&app, req).await;
-    assert!(resp.status().is_success());
-    let body = to_bytes(resp.into_body()).await.unwrap();
+    let status = resp.status();
+    let body = if status == 200 {
+        to_bytes(resp.into_body()).await.unwrap()
+    } else {
+        Bytes::from("[]")
+    };
     let reply_chunks: Rc<[URLData]> = serde_json::from_str(body.as_str()).unwrap();
 
-    reply_chunks
+    (status, reply_chunks)
 }
 
 pub(super) async fn edit_link<T: Service<Request, Response = ServiceResponse, Error = Error>>(

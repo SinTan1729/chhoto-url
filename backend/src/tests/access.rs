@@ -54,7 +54,8 @@ async fn data_fetching_all() {
 
     let timer = Duration::from_millis(800);
     tokio::time::sleep(timer).await;
-    let reply = getall(&app, &api_key, "").await;
+    let (status, reply) = getall(&app, &api_key, "").await;
+    assert_eq!(status, 200);
     assert_eq!(reply.len(), 2);
     assert_eq!(reply[0].shortlink, "test1");
     assert_eq!(reply[1].shortlink, "test3");
@@ -65,15 +66,18 @@ async fn data_fetching_all() {
     assert_ne!(reply[0].expiry_time, 0);
     assert_ne!(reply[1].expiry_time, 0);
 
-    let reply = getall(&app, &api_key, "page_size=1").await;
+    let (status, reply) = getall(&app, &api_key, "page_size=1").await;
+    assert_eq!(status, 200);
     assert_eq!(reply.len(), 1);
     assert_eq!(reply[0].shortlink, "test3");
 
-    let reply = getall(&app, &api_key, "page_no=2&page_size=1").await;
+    let (status, reply) = getall(&app, &api_key, "page_no=2&page_size=1").await;
+    assert_eq!(status, 200);
     assert_eq!(reply.len(), 1);
     assert_eq!(reply[0].shortlink, "test1");
 
-    let reply = getall(&app, &api_key, "page_after=test3&page_size=1").await;
+    let (status, reply) = getall(&app, &api_key, "page_after=test3&page_size=1").await;
+    assert_eq!(status, 200);
     assert_eq!(reply.len(), 1);
     assert_eq!(reply[0].shortlink, "test1");
 }
@@ -130,12 +134,14 @@ async fn notes_and_filtering() {
     let status = edit_link(&app, &api_key, "test2", false, true, None, Some("changed")).await;
     assert!(status.is_success());
 
-    let reply = getall(&app, &api_key, "filter=chan").await;
+    let (status, reply) = getall(&app, &api_key, "filter=chan").await;
+    assert_eq!(status, 200);
     assert_eq!(reply.len(), 1);
     assert_eq!(reply[0].shortlink, "test2");
     assert_eq!(reply[0].notes, "changed");
 
-    let reply = getall(&app, &api_key, "filter=tes").await;
+    let (status, reply) = getall(&app, &api_key, "filter=tes").await;
+    assert_eq!(status, 200);
     assert_eq!(reply.len(), 2);
     assert_eq!(reply[1].shortlink, "test2");
     assert_eq!(reply[0].notes, "note1");
