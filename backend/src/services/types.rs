@@ -47,6 +47,14 @@ impl JSONResponse {
             reason: "Insufficient permission.".to_string(),
         }
     }
+
+    pub(crate) fn create(success: bool, reason: &str) -> Self {
+        Self {
+            success,
+            error: !success,
+            reason: reason.to_string(),
+        }
+    }
 }
 
 // Define JSON struct for returning backend config

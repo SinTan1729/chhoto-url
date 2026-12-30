@@ -102,29 +102,17 @@ async fn add_links(
                 }
                 Err(ClientError { reason }) => (
                     actix_web::http::StatusCode::BAD_REQUEST,
-                    AddLinkResponse::Error(JSONResponse {
-                        success: false,
-                        error: true,
-                        reason,
-                    }),
+                    AddLinkResponse::Error(JSONResponse::create(false, &reason)),
                 ),
                 Err(ServerError) => (
                     actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
-                    AddLinkResponse::Error(JSONResponse {
-                        success: false,
-                        error: true,
-                        reason: SERVER_ERROR_RES.to_owned(),
-                    }),
+                    AddLinkResponse::Error(JSONResponse::create(false, SERVER_ERROR_RES)),
                 ),
             };
 
             let data_clone = data.clone();
             let Ok(permit) = acquire_permit(data.permits.db.clone()).await else {
-                let res = JSONResponse {
-                    success: false,
-                    error: true,
-                    reason: "Something went wrong while adding links".to_owned(),
-                };
+                let res = JSONResponse::create(false, "Something went wrong while adding links");
                 return HttpResponse::InternalServerError().json(res);
             };
             match spawn_blocking(move || {
@@ -231,11 +219,7 @@ async fn login(
         if is_json {
             HttpResponse::Ok()
                 .cookie(cookie.to_owned())
-                .json(JSONResponse {
-                    success: true,
-                    error: false,
-                    reason: "Correct password!".to_owned(),
-                })
+                .json(JSONResponse::create(true, "Correct password!"))
         } else {
             HttpResponse::Ok()
                 .cookie(cookie.to_owned())
@@ -252,11 +236,7 @@ async fn login(
         };
 
         if is_json {
-            let response = JSONResponse {
-                success: false,
-                error: true,
-                reason: reason.to_owned(),
-            };
+            let response = JSONResponse::create(false, reason);
 
             if password_needed {
                 HttpResponse::Unauthorized().json(response)

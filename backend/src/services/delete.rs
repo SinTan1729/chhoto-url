@@ -72,11 +72,10 @@ async fn delete_link(
     match auth {
         Auth::ValidAPIKey { permissions } if permissions.delete => {
             let shortlink_clone = shortlink.clone();
-            let server_error = HttpResponse::InternalServerError().json(JSONResponse {
-                success: false,
-                error: true,
-                reason: "Something went wrong when deleting the link.".to_owned(),
-            });
+            let server_error = HttpResponse::InternalServerError().json(JSONResponse::create(
+                false,
+                "Something went wrong when deleting the link.",
+            ));
             let Ok(permit) = acquire_permit(data.permits.db.clone()).await else {
                 return server_error;
             };
@@ -96,22 +95,13 @@ async fn delete_link(
             .map_err(|_| ChhotoError::ServerError)
             .flatten()
             {
-                Ok(()) => {
-                    let response = JSONResponse {
-                        success: true,
-                        error: false,
-                        reason: deleted_text(shortlink.to_owned()),
-                    };
-                    HttpResponse::Ok().json(response)
-                }
+                Ok(()) => HttpResponse::Ok().json(JSONResponse::create(
+                    true,
+                    deleted_text(shortlink.to_string()).as_str(),
+                )),
                 Err(ServerError) => server_error,
                 Err(ClientError { reason }) => {
-                    let response = JSONResponse {
-                        success: false,
-                        error: true,
-                        reason,
-                    };
-                    HttpResponse::NotFound().json(response)
+                    HttpResponse::NotFound().json(JSONResponse::create(false, &reason))
                 }
             }
         }

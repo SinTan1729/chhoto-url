@@ -215,28 +215,21 @@ async fn is_api_ok(
             // If the header is correct
             get_key_permissions(header.to_string(), key, data.permits.auth.clone())
                 .await
-                .map_err(|e| JSONResponse {
-                    success: false,
-                    error: true,
-                    reason: e,
-                }) // The header may not exist when the user logs in through the web interface, so allow a request with no header.
+                // The header may not exist when the user logs in through the web interface, so allow a request with no header.
+                .map_err(|e| JSONResponse::create(false, &e))
         // Further authentication checks will be conducted in services.rs
         } else {
             // Due to the implementation of this result in services.rs, this JSON object will not be outputted.
             Err(JSONResponse {
                 success: false,
                 error: false,
-                reason: "No valid authentication.".to_owned(),
+                reason: "No valid authentication.".to_string(),
             })
         }
     } else {
         // If the API key isn't set, but an API Key header is provided
         Err(if api_header.is_some() {
-            JSONResponse {
-                success: false,
-                error: true,
-                reason: "API key authentication is disabled.".to_owned(),
-            }
+            JSONResponse::create(false, "API key authentication is disabled.")
         } else {
             JSONResponse {
                 success: false,
@@ -324,11 +317,7 @@ impl FromRequest for Auth {
                 Err(json) => {
                     if frontend_disabled {
                         return Ok(Auth::None {
-                            result: JSONResponse {
-                                success: false,
-                                error: true,
-                                reason: "Frontend is disabled.".to_string(),
-                            },
+                            result: JSONResponse::create(false, "Frontend is disabled."),
                         });
                     }
 
