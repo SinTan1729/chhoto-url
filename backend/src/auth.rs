@@ -101,6 +101,7 @@ impl Credential {
                         " SHA512 is recommended."
                     }
                 );
+                let val = val.trim_matches(';'); // Ignore trailing or starting empty separators
                 let mut map = HashMap::new();
                 for entry in val.split(';') {
                     let Some((key_str, perm_str)) = entry.split_once(':') else {

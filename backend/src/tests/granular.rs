@@ -60,7 +60,7 @@ async fn granular_access_whoami() {
 async fn granular_access_create() {
     let test = "granular_access_create";
     let mut conf = default_config(test);
-    let keys = [HASH_1, ":list,delete;", HASH_2, ":create"].join("");
+    let keys = [HASH_1, ":list,delete;", HASH_2, ":create;"].join("");
     conf.api_keys = Credential::parse(keys, &Some("SHA512".to_string()), "API Key").ok();
     let (_tempdir, app) = create_app(&conf, test).await;
 
