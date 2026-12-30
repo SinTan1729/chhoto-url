@@ -124,7 +124,7 @@ for production use.
 
 ### `CHHOTO_API_KEY`
 
-Provide a secure API key. It'll be checked at start for security. If the API key is considered weak, a strong API
+Provide a secure master API key. It'll be checked at start for security. If the API key is considered weak, a strong API
 key will be generated and printed in the logs, but the weak one will be used for the time being. It's recommended
 that you use a URL-safe `base64` encoded key (no padding) with 512 bits of entropy.
 
@@ -132,6 +132,20 @@ Example Linux command for generating a secure API key: `head -c 64 /dev/urandom 
 
 If no API key is provided, the website will still work, but it'll be a significantly worse experience if you try
 to use Chhoto URL from the CLI. See [here](#chhoto_api_key_hash_algorithm) to use a hashed API key.
+
+### `CHHOTO_API_KEY`
+
+These are granular API keys, only supported when `SHA512` hash algorithm is used. The format is as following.
+
+```bash
+CHHOTO_GRANULAR_API_KEYS={KEY_HASH_1}:perm1,perm2;{KEY_HASH_2}:perm1,perm2,perm3
+```
+
+In particular, the different keys must be separated by `;`, and permissions must be separated by `,`.
+The supported permissions are `create`, `read`, `list`, `config`, `edit`, and `delete`. There's also
+the permission `all` which grants all permissions, like the master API key.
+
+Check out the required permissions for each API route [here](./CLI.md#permissions).
 
 ### `CHHOTO_OIDC_ISSUER_URL`
 

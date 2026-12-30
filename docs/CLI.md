@@ -155,6 +155,14 @@ If the header `Accept: application/json` is passed, the response will look like 
 ```json
 {
    "admin": true/false,
+   "permissions": {
+      "create": true/false,
+      "read": true/false,
+      "list": true/false,
+      "config": true/false,
+      "edit": true/false,
+      "delete": true/false,
+   },
    "public_mode_enabled": true/false,
    "password_enabled": true/false,
    "oidc_enabled": true/false
@@ -306,6 +314,22 @@ with cookies.
 
 If you have OIDC set up, going to this path will initiate OIDC login. This is only meant for interactive browser usage.
 It might be possible to use it from CLI using some tooling, but no support will be provided.
+
+## Permissions
+
+When using granular API keys, the following permissions are needed for each route.
+
+| API route        | Permission |
+| ---------------- | ---------- |
+| `/api/new`       | `create`   |
+| `/api/getconfig` | `config`   |
+| `/api/whoami`    | `n/a`      |
+| `/api/all`       | `list`     |
+| `/api/edit`      | `edit`     |
+| `/api/expand`    | `read`     |
+| `/api/del`       | `delete`   |
+
+Master API keys, passwords, and granular API keys with `all` permission have full access to all API routes.
 
 ## Disable authentication
 
