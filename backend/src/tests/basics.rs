@@ -38,7 +38,7 @@ async fn basic_site_config() {
     );
     let req = test::TestRequest::get()
         .uri("/api/whoami")
-        .insert_header((API_HEADER, conf.api_key.clone().unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.clone().unwrap()))
         .to_request();
     let resp = test::call_service(&app, req).await;
     let body = to_bytes(resp.into_body()).await.unwrap();
@@ -54,7 +54,7 @@ async fn basic_site_config() {
 
     let req = test::TestRequest::get()
         .uri("/api/getconfig")
-        .insert_header((API_HEADER, conf.api_key.unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.unwrap()))
         .to_request();
     let resp = test::call_service(&app, req).await;
     assert!(resp.status().is_success());

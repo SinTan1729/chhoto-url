@@ -80,7 +80,7 @@ pub(super) fn default_config(test: &str) -> config::Config {
         use_temp_redirect: false,
         allowed_protocols: HashSet::from(["http", "https", "ftp", "magnet"].map(|s| s.to_string())),
         password: Some(Credential::Plain(String::from("testpass"))),
-        api_key: Some(Credential::Plain(base64_url::encode(
+        api_keys: Some(Credential::Plain(base64_url::encode(
             Key::generate().master(),
         ))),
         slug_style: config::SlugStyle::Pair,

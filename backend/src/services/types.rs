@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 
+use log::warn;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::ApiKeyPermissions;
@@ -39,10 +40,11 @@ pub(crate) struct JSONResponse {
 }
 impl JSONResponse {
     pub(crate) fn no_permission() -> Self {
+        warn!("API key with insufficient permission was used.");
         Self {
             success: false,
             error: true,
-            reason: String::from("Insufficient permission."),
+            reason: "Insufficient permission.".to_string(),
         }
     }
 }

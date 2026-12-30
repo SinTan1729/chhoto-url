@@ -14,7 +14,7 @@ async fn adding_link_with_shortlink() {
     let test = "adding";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.unwrap();
+    let api_key = conf.api_keys.unwrap();
     for shortlink in ["test1", "test2", "test3"] {
         let (status, reply) = add_link(&app, &api_key, shortlink, 10, "").await;
         assert!(status.is_success());
@@ -32,7 +32,7 @@ async fn adding_link_with_shortlink_capital_letters() {
     let mut conf = default_config(test);
     conf.allow_capital_letters = true;
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.unwrap();
+    let api_key = conf.api_keys.unwrap();
     for shortlink in ["Test1", "Test2", "Test3"] {
         let (status, reply) = add_link(&app, &api_key, shortlink, 10, "").await;
         assert!(status.is_success());
@@ -49,7 +49,7 @@ async fn adding_link_with_generated_shortlink_with_pair_slug() {
     let test = "shortlink-with-pair-slug";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let (status, reply) = add_link(&app, &conf.api_key.unwrap(), "", 10, "").await;
+    let (status, reply) = add_link(&app, &conf.api_keys.unwrap(), "", 10, "").await;
 
     assert!(status.is_success());
     let re = Regex::new(r"^https://mydomain.com/[a-z]+-[a-z]+$").unwrap();
@@ -63,7 +63,7 @@ async fn adding_link_with_generated_shortlink_with_uid_slug() {
     conf.slug_style = config::SlugStyle::Uid;
     conf.slug_length = 12;
     let (_tempdir, app) = create_app(&conf, test).await;
-    let (status, reply) = add_link(&app, &conf.api_key.unwrap(), "", 10, "").await;
+    let (status, reply) = add_link(&app, &conf.api_keys.unwrap(), "", 10, "").await;
 
     assert!(status.is_success());
     let re = Regex::new(r"^https://mydomain.com/[a-z0-9]{12}$").unwrap();
@@ -77,7 +77,7 @@ async fn empty_insertion() {
     let (_tempdir, app) = create_app(&conf, test).await;
     let req = test::TestRequest::post()
         .uri("/api/new")
-        .insert_header((API_HEADER, conf.api_key.unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.unwrap()))
         .set_payload("[]")
         .to_request();
     let resp = test::call_service(&app, req).await;
@@ -93,7 +93,7 @@ async fn empty_insertion() {
 async fn bad_inserts() {
     let test = "bad-inserts";
     let conf = default_config(test);
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
     let (_tempdir, app) = create_app(&conf, test).await;
     for (shortlink, longlink, notes) in [
         ("bad_&1", "https://example.com", "note"),
@@ -121,7 +121,7 @@ async fn bad_inserts() {
 async fn bad_edits() {
     let test = "bad-edits";
     let conf = default_config(test);
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
     let (_tempdir, app) = create_app(&conf, test).await;
 
     let (status, _) = add_link(&app, &api_key, "test1", 0, "note").await;
@@ -158,7 +158,7 @@ async fn batch_insertion() {
     let (_tempdir, app) = create_app(&conf, test).await;
     let req = test::TestRequest::post()
         .uri("/api/new")
-        .insert_header((API_HEADER, conf.api_key.unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.unwrap()))
         .set_payload(
             r#"[{"shortlink":"test1","longlink":"https://example.com/test1"},
         {"shortlink":"test2","longlink":"https://example.com/test2"},
@@ -187,7 +187,7 @@ async fn adding_link_with_generated_shortlink_with_uid_slug_capital_letters() {
     conf.slug_length = 12;
     conf.allow_capital_letters = true;
     let (_tempdir, app) = create_app(&conf, test).await;
-    let (status, reply) = add_link(&app, &conf.api_key.unwrap(), "", 10, "").await;
+    let (status, reply) = add_link(&app, &conf.api_keys.unwrap(), "", 10, "").await;
 
     assert!(status.is_success());
     let re = Regex::new(r"^https://mydomain.com/[A-Za-z0-9]{12}$").unwrap();
@@ -203,7 +203,7 @@ async fn adding_link_with_retry_on_collision() {
     conf.try_longer_slug = true;
 
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = &conf.api_key.unwrap();
+    let api_key = &conf.api_keys.unwrap();
 
     // Add every possible single-character shortlink
     {
@@ -241,7 +241,7 @@ async fn adding_links_with_custom_protocol() {
     let mut conf = default_config(test);
     conf.allowed_protocols.insert("ftps".to_string());
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
     let req = test::TestRequest::post()
         .uri("/api/new")
         .insert_header((API_HEADER, api_key.clone()))
@@ -257,7 +257,7 @@ async fn link_editing() {
     let test = "link-editing";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
 
     let (status, _) = add_link(&app, &api_key, "test1", 0, "").await;
     assert!(status.is_success());

@@ -93,6 +93,14 @@ impl Credential {
                 }
             },
             Some("SHA512") => {
+                info!(
+                    "Using SHA512 for {name} verification.{}",
+                    if recommended == "SHA512" {
+                        ""
+                    } else {
+                        " SHA512 is recommended."
+                    }
+                );
                 let mut map = HashMap::new();
                 for entry in val.split(';') {
                     let Some((key_str, perm_str)) = entry.split_once(':') else {
@@ -122,14 +130,6 @@ impl Credential {
                                     }
                                 }
                             }
-                            info!(
-                                "Using SHA512 for {name} verification.{}",
-                                if recommended == "SHA512" {
-                                    ""
-                                } else {
-                                    " SHA512 is recommended."
-                                }
-                            );
                             let Ok(hash): Result<[u8; 64], _> = hash.try_into() else {
                                 error!(
                                     "Invalid SHA512 hash was provided for {name}. I must be 64 bytes."
@@ -258,7 +258,6 @@ async fn get_key_permissions(
         warn!("Error verifying API key.");
         return Err("API key validation temporarily unavailable.".to_string());
     };
-    debug!("Server accessed with API key.");
     if permissions == ApiKeyPermissions::NONE {
         warn!("Incorrect API key was provided.");
         Err("Wrong API key.".to_string())
@@ -313,7 +312,7 @@ impl FromRequest for Auth {
             .app_data::<web::Data<AppState>>()
             .expect("Appstate wasn't created yet. THIS SHOULD NEVER OCCUR!!!")
             .clone();
-        let api_key = data.config.api_key.clone();
+        let api_key = data.config.api_keys.clone();
         let no_password = data.config.password.is_none();
         let no_oidc = data.oidc_data.is_none();
         let frontend_disabled = data.config.disable_frontend;

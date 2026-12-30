@@ -235,7 +235,7 @@ pub(crate) struct Config {
     pub(crate) use_temp_redirect: bool,
     pub(crate) allowed_protocols: HashSet<String>,
     pub(crate) password: Option<Credential>,
-    pub(crate) api_key: Option<Credential>,
+    pub(crate) api_keys: Option<Credential>,
     pub(crate) slug_style: SlugStyle,
     pub(crate) slug_length: usize,
     pub(crate) try_longer_slug: bool,
@@ -278,8 +278,9 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
         .map(|h| h.trim().to_owned())
         .or(hash_algorithm.clone());
     // If an API key is set, check the security
-    let api_key = read_config_wrapper("CHHOTO_API_KEY", "api_key")
-        .filter(|s| !s.trim().is_empty())
+    let master_api_key = read_config_wrapper("CHHOTO_API_KEY", "api_key")
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
         .inspect(|key| {
             if hash_algorithm.is_none()
                 && base64_url::decode(key.as_bytes())
@@ -293,11 +294,11 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
                     auth::gen_key()
                 );
             } else {
-                info!("Secure API key was provided.");
+                info!("Secure Master API key was provided.");
             }
         })
         .map(|s| {
-            let s = if api_key_hash_algorithm.is_some() {
+            if api_key_hash_algorithm.is_some() {
                 let mut out = remove_surrounding_quotes(&s);
                 if api_key_hash_algorithm.as_deref() == Some("SHA512") {
                     out.push_str(":all");
@@ -305,10 +306,34 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
                 out
             } else {
                 s
-            };
-            Credential::parse(s, &api_key_hash_algorithm, "API Key")
+            }
         })
-        .transpose()?;
+        .unwrap_or_default();
+    let granular_api_keys = var("CHHOTO_GRANULAR_API_KEYS")
+        .ok()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+        .map(|s| {
+            if api_key_hash_algorithm.as_deref() != Some("SHA512") {
+                Err(ErrorMessage {
+                    code: 3,
+                    message: "Granular API keys need the hash algortithm to be SHA512.".to_string(),
+                })
+            } else {
+                let c = s.chars().filter(|c| *c == ';').count();
+                info!("Found {} Granular API keys in config.", c + 1);
+                Ok(s)
+            }
+        })
+        .transpose()?
+        .unwrap_or_default();
+    let api_keys = {
+        let keys = [master_api_key, granular_api_keys].join(";");
+        Some(keys)
+            .filter(|s| !s.is_empty())
+            .map(|keys| Credential::parse(keys, &api_key_hash_algorithm, "API Key"))
+    }
+    .transpose()?;
 
     let password = read_config_wrapper("CHHOTO_PASSWORD", "password")
         .filter(|s| !s.trim().is_empty())
@@ -544,7 +569,7 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
         use_temp_redirect,
         allowed_protocols,
         password,
-        api_key,
+        api_keys,
         slug_style,
         slug_length,
         try_longer_slug,

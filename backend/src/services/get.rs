@@ -141,6 +141,8 @@ async fn whoami(data: web::Data<AppState>, req: HttpRequest, auth: Auth) -> Http
     } else {
         let res = if admin {
             "admin"
+        } else if permissions != ApiKeyPermissions::NONE {
+            "user"
         } else if config.public_mode {
             "public"
         } else {

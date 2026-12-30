@@ -11,7 +11,7 @@ async fn link_resolution() {
     let test = "link-resolution";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let (status, _) = add_link(&app, &conf.api_key.unwrap(), "test1", 10, "").await;
+    let (status, _) = add_link(&app, &conf.api_keys.unwrap(), "test1", 10, "").await;
     assert!(status.is_success());
 
     let req = test::TestRequest::get().uri("/test1").to_request();
@@ -28,13 +28,13 @@ async fn link_deletion() {
     let test = "link-deletion";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
     let (status, _) = add_link(&app, &api_key, "test2", 10, "").await;
     assert!(status.is_success());
 
     let req = test::TestRequest::delete()
         .uri("/api/del/test2")
-        .insert_header((API_HEADER, conf.api_key.unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.unwrap()))
         .to_request();
 
     let resp = test::call_service(&app, req).await;
@@ -46,7 +46,7 @@ async fn data_fetching_all() {
     let test = "data-fetching-all";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
     let _ = add_link(&app, &api_key, "test1", 10, "").await;
     let _ = add_link(&app, &api_key, "test3", 10, "").await;
     let req = test::TestRequest::get().uri("/test1").to_request();
@@ -83,7 +83,7 @@ async fn expand_link() {
     let test = "expand-link";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.unwrap();
+    let api_key = conf.api_keys.unwrap();
     let _ = add_link(&app, &api_key, "test4", 10, "test-note").await;
 
     let (status, reply) = expand(&app, &api_key, "test4").await;
@@ -97,7 +97,7 @@ async fn link_expiry() {
     let test = "link-expiry";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.unwrap();
+    let api_key = conf.api_keys.unwrap();
 
     let (status, _) = add_link(&app, &api_key, "test1", 1, "").await;
     assert!(status.is_success());
@@ -120,7 +120,7 @@ async fn notes_and_filtering() {
     let test = "notes-and-filtering";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
 
     let (status, _) = add_link(&app, &api_key, "test1", 0, "note1").await;
     assert!(status.is_success());
@@ -146,7 +146,7 @@ async fn edit_expiry() {
     let test = "link-editing";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
 
     let (status, _) = add_link(&app, &api_key, "test1", 10, "").await;
     assert!(status.is_success());
@@ -177,7 +177,7 @@ async fn link_disabling() {
     let test = "link-editing";
     let conf = default_config(test);
     let (_tempdir, app) = create_app(&conf, test).await;
-    let api_key = conf.api_key.clone().unwrap();
+    let api_key = conf.api_keys.clone().unwrap();
 
     let (status, _) = add_link(&app, &api_key, "test1", 10, "").await;
     assert!(status.is_success());
