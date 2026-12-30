@@ -320,7 +320,7 @@ pub(crate) fn read() -> Result<Config, ErrorMessage> {
                     message: "Granular API keys need the hash algortithm to be SHA512.".to_string(),
                 })
             } else {
-                let c = s.chars().filter(|c| *c == ';').count();
+                let c = s.trim_matches(';').chars().filter(|c| *c == ';').count();
                 info!("Found {} Granular API keys in config.", c + 1);
                 Ok(s)
             }
