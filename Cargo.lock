@@ -482,7 +482,7 @@ dependencies = [
 
 [[package]]
 name = "chhoto-url"
-version = "7.12.0"
+version = "7.12.1"
 dependencies = [
  "actix-files",
  "actix-http",
