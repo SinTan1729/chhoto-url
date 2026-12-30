@@ -111,23 +111,20 @@ impl Credential {
                     match base64_url::decode(&key_str) {
                         Ok(hash) => {
                             let mut perm = ApiKeyPermissions::NONE;
-                            if perm_str == "all" {
-                                perm = ApiKeyPermissions::ALL;
-                            } else {
-                                for p in perm_str.split(',') {
-                                    match p {
-                                        "create" => perm.create = true,
-                                        "read" => perm.read = true,
-                                        "list" => perm.list = true,
-                                        "config" => perm.config = true,
-                                        "edit" => perm.edit = true,
-                                        "delete" => perm.delete = true,
-                                        _ => {
-                                            return {
-                                                error!("Bad permission for API key {key_str}");
-                                                Err(error_message)
-                                            };
-                                        }
+                            for p in perm_str.split(',') {
+                                match p {
+                                    "create" => perm.create = true,
+                                    "read" => perm.read = true,
+                                    "list" => perm.list = true,
+                                    "config" => perm.config = true,
+                                    "edit" => perm.edit = true,
+                                    "all" => perm = ApiKeyPermissions::ALL,
+                                    "delete" => perm.delete = true,
+                                    _ => {
+                                        return {
+                                            error!("Bad permission for API key {key_str}");
+                                            Err(error_message)
+                                        };
                                     }
                                 }
                             }
