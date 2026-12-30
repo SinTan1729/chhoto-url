@@ -27,12 +27,11 @@ pub(super) fn query_routes_v1(cfg: &mut ServiceConfig) {
 async fn expand(req: String, auth: Auth, data: web::Data<AppState>) -> HttpResponse {
     debug!("Expanding link {}", req);
     match auth {
-        Auth::ValidAPIKey => {
-            let server_error = HttpResponse::InternalServerError().json(JSONResponse {
-                success: false,
-                error: true,
-                reason: "Something went wrong when expanding the link".to_owned(),
-            });
+        Auth::ValidAPIKey { permissions } if permissions.read => {
+            let server_error = HttpResponse::InternalServerError().json(JSONResponse::create(
+                false,
+                "Something went wrong when expanding the link",
+            ));
             let Ok(permit) = acquire_permit(data.permits.db.clone()).await else {
                 return server_error;
             };
@@ -62,22 +61,15 @@ async fn expand(req: String, auth: Auth, data: web::Data<AppState>) -> HttpRespo
                 }
                 Err(ServerError) => server_error,
                 Err(ClientError { reason }) => {
-                    let body = JSONResponse {
-                        success: false,
-                        error: true,
-                        reason,
-                    };
-                    HttpResponse::BadRequest().json(body)
+                    HttpResponse::BadRequest().json(JSONResponse::create(false, &reason))
                 }
             }
         }
-        Auth::ValidSession | Auth::NoAuthNeeded => {
-            HttpResponse::Unauthorized().json(JSONResponse {
-                success: false,
-                error: true,
-                reason: "This route needs API auth.".to_owned(),
-            })
+        Auth::ValidAPIKey { .. } => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
         }
+        Auth::ValidSession | Auth::NoAuthNeeded => HttpResponse::Unauthorized()
+            .json(JSONResponse::create(false, "This route needs API auth.")),
         Auth::None { result } | Auth::InvalidAPIKey { result } => {
             HttpResponse::Unauthorized().json(result)
         }

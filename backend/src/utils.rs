@@ -284,7 +284,7 @@ pub(crate) fn get_permit_values(config: &Config, wal: bool) -> Result<Semaphores
         Some(Argon2(p)) => max_argon2_concurrency(p),
         _ => threads,
     };
-    let api_key_argon2_concurrency = match config.api_key.as_ref() {
+    let api_key_argon2_concurrency = match config.api_keys.as_ref() {
         Some(Argon2(p)) => max_argon2_concurrency(p),
         _ => threads,
     };

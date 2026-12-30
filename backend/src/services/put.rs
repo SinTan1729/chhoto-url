@@ -29,13 +29,15 @@ pub(super) fn put_routes_v1(cfg: &mut ServiceConfig) {
 async fn edit_link(req: String, auth: Auth, data: web::Data<AppState>) -> HttpResponse {
     // Ok(Some(shortlink)) means hits need to be reset
     match auth {
-        Auth::ValidAPIKey | Auth::ValidSession | Auth::NoAuthNeeded => {
+        Auth::ValidAPIKey { permissions } if !permissions.edit => {
+            HttpResponse::Unauthorized().json(JSONResponse::no_permission())
+        }
+        Auth::ValidAPIKey { .. } | Auth::ValidSession | Auth::NoAuthNeeded => {
             let data_clone = data.clone();
-            let server_error = HttpResponse::InternalServerError().json(JSONResponse {
-                success: false,
-                error: true,
-                reason: "Something went wrong when editing the link.".to_owned(),
-            });
+            let server_error = HttpResponse::InternalServerError().json(JSONResponse::create(
+                false,
+                "Something went wrong when editing the link.",
+            ));
             let Ok(permit) = acquire_permit(data.permits.db.clone()).await else {
                 return server_error;
             };
@@ -48,11 +50,7 @@ async fn edit_link(req: String, auth: Auth, data: web::Data<AppState>) -> HttpRe
             .flatten()
             {
                 Ok(result) => {
-                    let body = JSONResponse {
-                        success: true,
-                        error: false,
-                        reason: String::from("Edit was successful."),
-                    };
+                    let body = JSONResponse::create(true, "Edit was successful.");
                     if let Some(shortlink) = result
                         && let Err(err) = data.hits_tx.send(HitUpdate::Reset(shortlink)).await
                     {
@@ -62,12 +60,7 @@ async fn edit_link(req: String, auth: Auth, data: web::Data<AppState>) -> HttpRe
                 }
                 Err(ServerError) => server_error,
                 Err(ClientError { reason }) => {
-                    let body = JSONResponse {
-                        success: false,
-                        error: true,
-                        reason,
-                    };
-                    HttpResponse::BadRequest().json(body)
+                    HttpResponse::BadRequest().json(JSONResponse::create(false, &reason))
                 }
             }
         }

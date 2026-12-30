@@ -11,8 +11,9 @@ use actix_web::{
 use argon2::{Argon2, PasswordHash, PasswordVerifier};
 use constant_time_eq::constant_time_eq;
 use log::{debug, error, info, warn};
+use serde::Serialize;
 use sha2::{Digest, Sha512};
-use std::pin::Pin;
+use std::{collections::HashMap, pin::Pin};
 use std::{sync::Arc, time::SystemTime};
 use tokio::{sync::Semaphore, task::spawn_blocking};
 
@@ -24,11 +25,39 @@ pub(crate) const COOKIE_NAME: &str = "chhoto-url-auth";
 const COOKIE_VALUE_PASSWORD: &str = "chhoto-url-password";
 const COOKIE_VALUE_OIDC: &str = "chhoto-url-oidc";
 
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub(crate) struct ApiKeyPermissions {
+    pub(crate) create: bool,
+    pub(crate) read: bool,
+    pub(crate) list: bool,
+    pub(crate) config: bool,
+    pub(crate) edit: bool,
+    pub(crate) delete: bool,
+}
+impl ApiKeyPermissions {
+    pub(crate) const ALL: Self = Self {
+        create: true,
+        read: true,
+        list: true,
+        config: true,
+        edit: true,
+        delete: true,
+    };
+    pub(crate) const NONE: Self = Self {
+        create: false,
+        read: false,
+        list: false,
+        config: false,
+        edit: false,
+        delete: false,
+    };
+}
+
 #[derive(Clone)]
 pub(crate) enum Credential {
     Plain(String),
     Argon2(Arc<argon2::PasswordHash>),
-    SHA512(Arc<[u8; 64]>),
+    SHA512(HashMap<Arc<[u8; 64]>, ApiKeyPermissions>),
 }
 impl Credential {
     pub(crate) fn parse(
@@ -63,27 +92,62 @@ impl Credential {
                     Err(error_message)
                 }
             },
-            Some("SHA512") => match base64_url::decode(&val) {
-                Ok(hash) => {
-                    info!(
-                        "Using SHA512 for {name} verification.{}",
-                        if recommended == "SHA512" {
-                            ""
-                        } else {
-                            " SHA512 is recommended."
-                        }
-                    );
-                    let Ok(hash): Result<[u8; 64], _> = hash.try_into() else {
-                        error!("Invalid SHA512 hash was provided for {name}. I must be 64 bytes.");
+            Some("SHA512") => {
+                info!(
+                    "Using SHA512 for {name} verification.{}",
+                    if recommended == "SHA512" {
+                        ""
+                    } else {
+                        " SHA512 is recommended."
+                    }
+                );
+                let val = val.trim_matches(';'); // Ignore trailing or starting empty separators
+                let mut map = HashMap::new();
+                for entry in val.split(';') {
+                    let Some((key_str, perm_str)) = entry.split_once(':') else {
+                        error!("Bad API key format in {entry}.");
                         return Err(error_message);
                     };
-                    Ok(Credential::SHA512(hash.into()))
+                    match base64_url::decode(&key_str) {
+                        Ok(hash) => {
+                            let mut perm = ApiKeyPermissions::NONE;
+                            if perm_str == "all" {
+                                perm = ApiKeyPermissions::ALL;
+                            } else {
+                                for p in perm_str.split(',') {
+                                    match p {
+                                        "create" => perm.create = true,
+                                        "read" => perm.read = true,
+                                        "list" => perm.list = true,
+                                        "config" => perm.config = true,
+                                        "edit" => perm.edit = true,
+                                        "delete" => perm.delete = true,
+                                        _ => {
+                                            return {
+                                                error!("Bad permission for API key {key_str}");
+                                                Err(error_message)
+                                            };
+                                        }
+                                    }
+                                }
+                            }
+                            let Ok(hash): Result<[u8; 64], _> = hash.try_into() else {
+                                error!(
+                                    "Invalid SHA512 hash was provided for {name}. I must be 64 bytes."
+                                );
+                                return Err(error_message);
+                            };
+                            map.insert(hash.into(), perm);
+                        }
+                        Err(e) => {
+                            error!("Invalid SHA512 hash was provided for {name}: {e}");
+                            return Err(error_message);
+                        }
+                    }
                 }
-                Err(e) => {
-                    error!("Invalid SHA512 hash was provided for {name}: {e}");
-                    Err(error_message)
-                }
-            },
+                Ok(Credential::SHA512(map))
+            }
+
             None => {
                 warn!("Using plaintext for {name} verification! {recommended} is recommended.");
                 Ok(Credential::Plain(val))
@@ -99,7 +163,7 @@ impl Credential {
         &self,
         provided: String,
         permit: Arc<Semaphore>,
-    ) -> Result<bool, ()> {
+    ) -> Result<ApiKeyPermissions, ()> {
         let Ok(permit) = acquire_permit(permit).await else {
             warn!("Auth verifier threads are full!");
             return Err(());
@@ -114,14 +178,25 @@ impl Credential {
                     .is_ok()
             })
             .await
-            .map_err(|e| warn!("Something went wrong while verfying credential: {e}")),
-            Self::SHA512(hash) => Ok(constant_time_eq(
-                Sha512::digest(provided.as_bytes()).as_slice(),
-                hash.as_ref(),
-            )),
+            .map_err(|e| warn!("Something went wrong while verfying credential: {e}"))
+            .map(|b| {
+                if b {
+                    ApiKeyPermissions::ALL
+                } else {
+                    ApiKeyPermissions::NONE
+                }
+            }),
+            Self::SHA512(map) => {
+                let provided: [u8; 64] = Sha512::digest(provided.as_bytes()).into();
+                map.get(&provided).cloned().ok_or(())
+            }
             Self::Plain(value) => {
                 // If hashing is not enabled, use the plaintext API key for matching
-                Ok(constant_time_eq(value.as_bytes(), provided.as_bytes()))
+                Ok(if constant_time_eq(value.as_bytes(), provided.as_bytes()) {
+                    ApiKeyPermissions::ALL
+                } else {
+                    ApiKeyPermissions::NONE
+                })
             }
         }
     }
@@ -132,70 +207,57 @@ async fn is_api_ok(
     headers: &HeaderMap,
     api_key: Option<Credential>,
     data: web::Data<AppState>,
-) -> JSONResponse {
+) -> Result<ApiKeyPermissions, JSONResponse> {
     let api_header = headers.get(API_HEADER).and_then(|h| h.to_str().ok());
     // If the api_key environment variable exists
     if let Some(key) = api_key {
         // If the header exists
         if let Some(header) = api_header {
             // If the header is correct
-            match is_key_valid(header.to_string(), key, data.permits.auth.clone()).await {
-                Ok(()) => JSONResponse {
-                    success: true,
-                    error: false,
-                    reason: "Correct API key.".to_owned(),
-                },
-                Err(e) => JSONResponse {
-                    success: false,
-                    error: true,
-                    reason: e,
-                },
-            }
-        // The header may not exist when the user logs in through the web interface, so allow a request with no header.
+            get_key_permissions(header.to_string(), key, data.permits.auth.clone())
+                .await
+                // The header may not exist when the user logs in through the web interface, so allow a request with no header.
+                .map_err(|e| JSONResponse::create(false, &e))
         // Further authentication checks will be conducted in services.rs
         } else {
             // Due to the implementation of this result in services.rs, this JSON object will not be outputted.
-            JSONResponse {
+            Err(JSONResponse {
                 success: false,
                 error: false,
-                reason: "No valid authentication.".to_owned(),
-            }
+                reason: "No valid authentication.".to_string(),
+            })
         }
     } else {
         // If the API key isn't set, but an API Key header is provided
-        if api_header.is_some() {
-            JSONResponse {
-                success: false,
-                error: true,
-                reason: "API key authentication is disabled.".to_owned(),
-            }
+        Err(if api_header.is_some() {
+            JSONResponse::create(false, "API key authentication is disabled.")
         } else {
             JSONResponse {
                 success: false,
                 error: false,
                 reason: "No valid authentication.".to_owned(),
             }
-        }
+        })
     }
 }
 
 // Validate API key
-async fn is_key_valid(
+async fn get_key_permissions(
     provided_key: String,
     api_key: Credential,
     permit: Arc<Semaphore>,
-) -> Result<(), String> {
+) -> Result<ApiKeyPermissions, String> {
     // Check if API Key is hashed using Argon2. More algorithms maybe added later.
-    let Ok(authorized) = api_key.validate(provided_key, permit).await else {
+    let Ok(permissions) = api_key.validate(provided_key, permit).await else {
         warn!("Error verifying API key.");
         return Err("API key validation temporarily unavailable.".to_string());
     };
-    if !authorized {
+    if permissions == ApiKeyPermissions::NONE {
         warn!("Incorrect API key was provided.");
         Err("Wrong API key.".to_string())
     } else {
         debug!("Server accessed with API key.");
-        Ok(())
+        Ok(permissions)
     }
 }
 
@@ -227,7 +289,7 @@ fn is_cookie_valid(cookie: Cookie, key: &Key) -> bool {
 
 // Enum for auth state
 pub(crate) enum Auth {
-    ValidAPIKey,
+    ValidAPIKey { permissions: ApiKeyPermissions },
     ValidSession,
     NoAuthNeeded,
     None { result: JSONResponse },
@@ -244,43 +306,35 @@ impl FromRequest for Auth {
             .app_data::<web::Data<AppState>>()
             .expect("Appstate wasn't created yet. THIS SHOULD NEVER OCCUR!!!")
             .clone();
-        let api_key = data.config.api_key.clone();
+        let api_key = data.config.api_keys.clone();
         let no_password = data.config.password.is_none();
         let no_oidc = data.oidc_data.is_none();
         let frontend_disabled = data.config.disable_frontend;
 
         Box::pin(async move {
-            let api_result = is_api_ok(req.headers(), api_key, data.clone()).await;
+            match is_api_ok(req.headers(), api_key, data.clone()).await {
+                Ok(permissions) => Ok(Auth::ValidAPIKey { permissions }),
+                Err(json) if json.error => Ok(Auth::InvalidAPIKey { result: json }),
+                Err(json) => {
+                    if frontend_disabled {
+                        return Ok(Auth::None {
+                            result: JSONResponse::create(false, "Frontend is disabled."),
+                        });
+                    }
 
-            if api_result.success {
-                return Ok(Auth::ValidAPIKey);
+                    if no_password && no_oidc {
+                        return Ok(Auth::NoAuthNeeded);
+                    }
+
+                    if let Some(cookie) = req.cookie(COOKIE_NAME)
+                        && is_cookie_valid(cookie, &data.secret_key)
+                    {
+                        return Ok(Auth::ValidSession);
+                    }
+
+                    Ok(Auth::None { result: json })
+                }
             }
-
-            if api_result.error {
-                return Ok(Auth::InvalidAPIKey { result: api_result });
-            }
-
-            if frontend_disabled {
-                return Ok(Auth::None {
-                    result: JSONResponse {
-                        success: false,
-                        error: true,
-                        reason: "Frontend is disabled.".to_string(),
-                    },
-                });
-            }
-
-            if no_password && no_oidc {
-                return Ok(Auth::NoAuthNeeded);
-            }
-
-            if let Some(cookie) = req.cookie(COOKIE_NAME)
-                && is_cookie_valid(cookie, &data.secret_key)
-            {
-                return Ok(Auth::ValidSession);
-            }
-
-            Ok(Auth::None { result: api_result })
         })
     }
 }

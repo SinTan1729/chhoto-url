@@ -3,7 +3,10 @@
 
 use std::collections::HashSet;
 
+use log::warn;
 use serde::{Deserialize, Serialize};
+
+use crate::auth::ApiKeyPermissions;
 
 // Error types
 #[derive(Clone)]
@@ -34,6 +37,24 @@ pub(crate) struct JSONResponse {
     pub(crate) success: bool,
     pub(crate) error: bool,
     pub(crate) reason: String,
+}
+impl JSONResponse {
+    pub(crate) fn no_permission() -> Self {
+        warn!("API key with insufficient permission was used.");
+        Self {
+            success: false,
+            error: true,
+            reason: "Insufficient permission.".to_string(),
+        }
+    }
+
+    pub(crate) fn create(success: bool, reason: &str) -> Self {
+        Self {
+            success,
+            error: !success,
+            reason: reason.to_string(),
+        }
+    }
 }
 
 // Define JSON struct for returning backend config
@@ -105,6 +126,7 @@ pub(crate) struct GetReqParams {
 #[derive(Serialize)]
 pub(super) struct WhoamiRes {
     pub(super) admin: bool,
+    pub(super) permissions: ApiKeyPermissions,
     pub(super) public_mode_enabled: bool,
     pub(super) password_enabled: bool,
     pub(super) oidc_enabled: bool,

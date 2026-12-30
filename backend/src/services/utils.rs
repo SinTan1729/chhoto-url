@@ -15,13 +15,14 @@ use jiff::Timestamp;
 use log::{debug, error, warn};
 use nanorand::{Rng, tls::TlsWyRand};
 use openidconnect::{
-    AccessTokenHash, AuthorizationCode, OAuth2TokenResponse, RedirectUrl, TokenResponse,
+    AccessTokenHash, AuthorizationCode, Nonce, OAuth2TokenResponse, PkceCodeVerifier, RedirectUrl,
+    TokenResponse,
 };
 use rusqlite::Connection;
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     env,
     sync::{Arc, Mutex},
     time::Duration,
@@ -31,7 +32,7 @@ use url::Url;
 
 use crate::{
     AppState,
-    auth::{Auth, Credential},
+    auth::{ApiKeyPermissions, Auth, Credential},
     config::{Config, SlugStyle},
     database::{self, add_links},
     oidc::OidcData,
@@ -562,6 +563,19 @@ pub(super) fn oidc_redirect_once(url: &str) -> HttpResponseBuilder {
         .take()
 }
 
+// Manage and limit OIDC login queue
+const SECRETS_MAX_LEN: usize = 512;
+pub(super) fn oidc_queue_available(
+    secrets: &mut HashMap<String, (Timestamp, PkceCodeVerifier, Nonce)>,
+) -> bool {
+    if secrets.len() < SECRETS_MAX_LEN {
+        return true;
+    }
+    let now = Timestamp::now();
+    secrets.retain(|_, (ttl, _, _)| now < *ttl);
+    secrets.len() < SECRETS_MAX_LEN
+}
+
 // 404 error page
 pub(super) async fn error404(data: web::Data<AppState>) -> impl Responder {
     NamedFile::open([&data.frontend_dir, "/static/404.html"].concat())
@@ -581,7 +595,7 @@ pub(super) async fn verify_login(
         password
             .validate(provided_password, permit)
             .await
-            .map(|auth| (auth, true))
+            .map(|auth| (auth == ApiKeyPermissions::ALL, true))
     } else {
         Ok((matches!(auth, Auth::NoAuthNeeded), false))
     })

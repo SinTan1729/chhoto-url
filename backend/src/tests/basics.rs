@@ -30,11 +30,15 @@ async fn basic_site_config() {
     let body = to_bytes(resp.into_body()).await.unwrap();
     assert_eq!(
         body.as_str(),
-        r#"{"admin":false,"public_mode_enabled":false,"password_enabled":true,"oidc_enabled":false}"#
+        concat!(
+            r#"{"admin":false,"permissions":{"create":false,"read":false,"#,
+            r#""list":false,"config":false,"edit":false,"delete":false},"#,
+            r#""public_mode_enabled":false,"password_enabled":true,"oidc_enabled":false}"#
+        ),
     );
     let req = test::TestRequest::get()
         .uri("/api/whoami")
-        .insert_header((API_HEADER, conf.api_key.clone().unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.clone().unwrap()))
         .to_request();
     let resp = test::call_service(&app, req).await;
     let body = to_bytes(resp.into_body()).await.unwrap();
@@ -50,7 +54,7 @@ async fn basic_site_config() {
 
     let req = test::TestRequest::get()
         .uri("/api/getconfig")
-        .insert_header((API_HEADER, conf.api_key.unwrap()))
+        .insert_header((API_HEADER, conf.api_keys.unwrap()))
         .to_request();
     let resp = test::call_service(&app, req).await;
     assert!(resp.status().is_success());
@@ -79,7 +83,10 @@ async fn auth_verification() {
     let resp = test::call_service(&app, req).await;
     assert_eq!(resp.status(), 401);
     let body = to_bytes(resp.into_body()).await.unwrap();
-    assert_eq!(body.as_str(), "Wrong API key.");
+    assert_eq!(
+        body.as_str(),
+        r#"{"success":false,"error":true,"reason":"Wrong API key."}"#
+    );
 
     let status = edit_link(
         &app,
