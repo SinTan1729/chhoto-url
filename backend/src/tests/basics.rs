@@ -32,7 +32,7 @@ async fn basic_site_config() {
         body.as_str(),
         concat!(
             r#"{"admin":false,"permissions":{"create":false,"read":false,"#,
-            r#""list":false,"config":false,"edit":false,"delete":false},"#,
+            r#""list":false,"config":false,"edit":false,"batch":false,"delete":false},"#,
             r#""public_mode_enabled":false,"password_enabled":true,"oidc_enabled":false}"#
         ),
     );

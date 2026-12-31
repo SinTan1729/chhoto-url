@@ -30,7 +30,7 @@ async fn granular_access_whoami() {
             KEY_1,
             concat!(
                 r#"{"admin":false,"permissions":{"create":true,"read":false,"list":false,"#,
-                r#""config":true,"edit":false,"delete":false},"public_mode_enabled":false,"#,
+                r#""config":true,"edit":false,"batch":false,"delete":false},"public_mode_enabled":false,"#,
                 r#""password_enabled":true,"oidc_enabled":false}"#,
             ),
         ),
@@ -38,7 +38,7 @@ async fn granular_access_whoami() {
             KEY_2,
             concat!(
                 r#"{"admin":false,"permissions":{"create":false,"read":true,"list":true,"#,
-                r#""config":false,"edit":false,"delete":false},"public_mode_enabled":false,"#,
+                r#""config":false,"edit":false,"batch":false,"delete":false},"public_mode_enabled":false,"#,
                 r#""password_enabled":true,"oidc_enabled":false}"#,
             ),
         ),
@@ -67,6 +67,31 @@ async fn granular_access_create() {
     for (k, s) in [(KEY_1, 401), (KEY_2, 200)] {
         let (status, _) =
             utils::add_link(&app, &Credential::Plain(k.to_string()), "test1", 0, "").await;
+        assert_eq!(status, s);
+    }
+}
+
+#[test]
+async fn granular_access_batch_create() {
+    let test = "granular_access_batch_create";
+    let mut conf = default_config(test);
+    let keys = [HASH_1, ":create;", HASH_2, ":create,batch;"].join("");
+    conf.api_keys = Credential::parse(keys, &Some("SHA512".to_string()), "API Key").ok();
+    let (_tempdir, app) = create_app(&conf, test).await;
+
+    for (k, s) in [(KEY_1, 401), (KEY_2, 200)] {
+        let req = test::TestRequest::post()
+            .uri("/api/new")
+            .insert_header((API_HEADER, k))
+            .set_payload(
+                r#"[{"shortlink":"test1","longlink":"https://example.com/test1"},
+        {"shortlink":"test2","longlink":"https://example.com/test2"},
+        {"longlink":"https://example.com/test2", "expiry_delay": 10},
+        {"shortlink":"test1","longlink":"https://example.com/test3"}]"#,
+            )
+            .to_request();
+        let resp = test::call_service(&app, req).await;
+        let status = resp.status();
         assert_eq!(status, s);
     }
 }
