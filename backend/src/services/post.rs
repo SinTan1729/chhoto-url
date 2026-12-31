@@ -3,6 +3,7 @@
 
 use actix_web::{
     HttpMessage, HttpRequest, HttpResponse,
+    http::StatusCode,
     mime::TEXT_PLAIN,
     web::{self, ServiceConfig, post},
 };
@@ -16,7 +17,7 @@ use crate::{
     services::{
         types::{
             AddLinkResponse,
-            ChhotoError::{self, ClientError, ServerError},
+            ChhotoError::{self, ClientError, InsufficientPermission, ServerError},
             CreatedURL, JSONResponse, LoginReq,
         },
         utils,
@@ -50,7 +51,14 @@ async fn add_links(
                 error!("{}", crate::DB_MUTEX_ERROR);
                 return Err(ServerError);
             };
-            utils::add_links_helper(&payload, &mut writer, &data_clone.config, public_mode, true)
+            utils::add_links_helper(
+                &payload,
+                &mut writer,
+                &data_clone.config,
+                public_mode,
+                true,
+                false,
+            )
         })
         .await
         .map_err(|_| ServerError)
@@ -63,7 +71,7 @@ async fn add_links(
             Err(ClientError { reason }) => HttpResponse::Conflict()
                 .content_type(TEXT_PLAIN)
                 .body(reason),
-            Err(ServerError) => HttpResponse::InternalServerError()
+            Err(ServerError | InsufficientPermission) => HttpResponse::InternalServerError()
                 .content_type(TEXT_PLAIN)
                 .body(SERVER_ERROR_RES.to_owned()),
         }
@@ -90,7 +98,7 @@ async fn add_links(
                     shorturl.push_str(&shortlink);
 
                     (
-                        actix_web::http::StatusCode::OK,
+                        StatusCode::OK,
                         AddLinkResponse::Success(CreatedURL {
                             success: true,
                             error: false,
@@ -101,11 +109,15 @@ async fn add_links(
                     )
                 }
                 Err(ClientError { reason }) => (
-                    actix_web::http::StatusCode::BAD_REQUEST,
+                    StatusCode::BAD_REQUEST,
                     AddLinkResponse::Error(JSONResponse::create(false, &reason)),
                 ),
+                Err(InsufficientPermission) => (
+                    StatusCode::UNAUTHORIZED,
+                    AddLinkResponse::Error(JSONResponse::no_permission()),
+                ),
                 Err(ServerError) => (
-                    actix_web::http::StatusCode::INTERNAL_SERVER_ERROR,
+                    StatusCode::INTERNAL_SERVER_ERROR,
                     AddLinkResponse::Error(JSONResponse::create(false, SERVER_ERROR_RES)),
                 ),
             };
@@ -121,7 +133,14 @@ async fn add_links(
                     error!("{}", crate::DB_MUTEX_ERROR);
                     return Err(ServerError);
                 };
-                utils::add_links_helper(&payload, &mut writer, &data_clone.config, false, false)
+                utils::add_links_helper(
+                    &payload,
+                    &mut writer,
+                    &data_clone.config,
+                    false,
+                    false,
+                    permissions.batch,
+                )
             })
             .await
             .map_err(|_| ServerError)

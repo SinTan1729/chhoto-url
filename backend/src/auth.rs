@@ -32,6 +32,7 @@ pub(crate) struct ApiKeyPermissions {
     pub(crate) list: bool,
     pub(crate) config: bool,
     pub(crate) edit: bool,
+    pub(crate) batch: bool,
     pub(crate) delete: bool,
 }
 impl ApiKeyPermissions {
@@ -41,6 +42,7 @@ impl ApiKeyPermissions {
         list: true,
         config: true,
         edit: true,
+        batch: true,
         delete: true,
     };
     pub(crate) const NONE: Self = Self {
@@ -49,6 +51,7 @@ impl ApiKeyPermissions {
         list: false,
         config: false,
         edit: false,
+        batch: false,
         delete: false,
     };
 }
@@ -118,6 +121,7 @@ impl Credential {
                                     "list" => perm.list = true,
                                     "config" => perm.config = true,
                                     "edit" => perm.edit = true,
+                                    "batch" => perm.batch = true,
                                     "all" => perm = ApiKeyPermissions::ALL,
                                     "delete" => perm.delete = true,
                                     _ => {

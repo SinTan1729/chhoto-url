@@ -12,6 +12,7 @@ use crate::auth::ApiKeyPermissions;
 #[derive(Clone)]
 pub(crate) enum ChhotoError {
     ServerError,
+    InsufficientPermission,
     ClientError { reason: String },
 }
 

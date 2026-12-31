@@ -14,7 +14,7 @@ use crate::{
     background::{HitUpdate, acquire_permit},
     services::{
         types::{
-            ChhotoError::{ClientError, ServerError},
+            ChhotoError::{ClientError, InsufficientPermission, ServerError},
             JSONResponse,
         },
         utils,
@@ -58,7 +58,7 @@ async fn edit_link(req: String, auth: Auth, data: web::Data<AppState>) -> HttpRe
                     }
                     HttpResponse::Created().json(body)
                 }
-                Err(ServerError) => server_error,
+                Err(ServerError | InsufficientPermission) => server_error,
                 Err(ClientError { reason }) => {
                     HttpResponse::BadRequest().json(JSONResponse::create(false, &reason))
                 }

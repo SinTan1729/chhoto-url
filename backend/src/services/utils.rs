@@ -37,7 +37,7 @@ use crate::{
     database::{self, add_links},
     oidc::OidcData,
     services::types::{
-        ChhotoError::{self, ClientError, ServerError},
+        ChhotoError::{self, ClientError, InsufficientPermission, ServerError},
         EditURLRequest, GetReqParams, OidcCallbackParams, OneOrMany,
     },
 };
@@ -188,6 +188,7 @@ pub(super) fn add_links_helper(
     config: &Config,
     using_public_mode: bool,
     using_cookies: bool,
+    batch_allowed: bool,
 ) -> AddLinksReturnType {
     // Ok : Vec<shortlink, expiry_time>, single_request
     let Ok((single_request, chunks)) =
@@ -214,6 +215,9 @@ pub(super) fn add_links_helper(
         return Err(ClientError {
             reason: "Batch inserts are only available with API keys.".to_owned(),
         });
+    }
+    if !batch_allowed && chunks.len() > 1 {
+        return Err(InsufficientPermission);
     }
 
     let allow_capital_letters = config.allow_capital_letters;

@@ -28,7 +28,7 @@ use crate::{
     services::{
         types::{
             BackendConfig,
-            ChhotoError::{self, ClientError, ServerError},
+            ChhotoError::{self, ClientError, InsufficientPermission, ServerError},
             GetReqParams, JSONResponse, OidcCallbackParams, WhoamiRes,
         },
         utils::{self, derive_origin_info, oidc_queue_available, oidc_redirect_once},
@@ -79,7 +79,7 @@ async fn getall(
             .flatten()
             {
                 Ok(s) => HttpResponse::Ok().content_type(APPLICATION_JSON).body(s),
-                Err(ServerError) => server_error,
+                Err(ServerError | InsufficientPermission) => server_error,
                 Err(ClientError { reason }) => HttpResponse::BadRequest()
                     .content_type(TEXT_PLAIN)
                     .body(reason),
