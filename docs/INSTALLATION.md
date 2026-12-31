@@ -142,7 +142,7 @@ CHHOTO_GRANULAR_API_KEYS={KEY_HASH_1}:perm1,perm2;{KEY_HASH_2}:perm1,perm2,perm3
 ```
 
 In particular, the different keys must be separated by `;`, and permissions must be separated by `,`.
-The supported permissions are `create`, `read`, `list`, `config`, `edit`, and `delete`. There's also
+The supported permissions are `create`, `read`, `list`, `config`, `edit`, `batch`, and `delete`. There's also
 the permission `all` which grants all permissions, like the master API key.
 
 Check out the required permissions for each API route [here](./CLI.md#permissions).

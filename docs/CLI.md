@@ -161,6 +161,7 @@ If the header `Accept: application/json` is passed, the response will look like 
       "list": true/false,
       "config": true/false,
       "edit": true/false,
+      "batch": true/false,
       "delete": true/false,
    },
    "public_mode_enabled": true/false,
@@ -319,15 +320,15 @@ It might be possible to use it from CLI using some tooling, but no support will 
 
 When using granular API keys, the following permissions are needed for each route.
 
-| API route        | Permission |
-| ---------------- | ---------- |
-| `/api/new`       | `create`   |
-| `/api/getconfig` | `config`   |
-| `/api/whoami`    | `n/a`      |
-| `/api/all`       | `list`     |
-| `/api/edit`      | `edit`     |
-| `/api/expand`    | `read`     |
-| `/api/del`       | `delete`   |
+| API route        | Permission                               |
+| ---------------- | ---------------------------------------- |
+| `/api/new`       | `create`, also `batch` for batch inserts |
+| `/api/getconfig` | `config`                                 |
+| `/api/whoami`    | `n/a`                                    |
+| `/api/all`       | `list`                                   |
+| `/api/edit`      | `edit`                                   |
+| `/api/expand`    | `read`                                   |
+| `/api/del`       | `delete`                                 |
 
 Master API keys, logged in sessions, and granular API keys with `all` permission have full access to all API routes.
 
