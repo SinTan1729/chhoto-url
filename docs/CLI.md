@@ -329,7 +329,7 @@ When using granular API keys, the following permissions are needed for each rout
 | `/api/expand`    | `read`     |
 | `/api/del`       | `delete`   |
 
-Master API keys, passwords, and granular API keys with `all` permission have full access to all API routes.
+Master API keys, logged in sessions, and granular API keys with `all` permission have full access to all API routes.
 
 ## Disable authentication
 
