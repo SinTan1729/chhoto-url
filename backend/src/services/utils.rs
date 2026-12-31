@@ -191,16 +191,23 @@ pub(super) fn add_links_helper(
     batch_allowed: bool,
 ) -> AddLinksReturnType {
     // Ok : Vec<shortlink, expiry_time>, single_request
-    let Ok((single_request, chunks)) =
-        serde_json::from_str::<OneOrMany<NewURLRequest>>(req).map(|s| {
-            let single = matches!(s, OneOrMany::One(_));
-            (single, s.normalize())
-        })
-    else {
+    let Ok(payload) = serde_json::from_str::<OneOrMany<NewURLRequest>>(req) else {
         return Err(ClientError {
             reason: "Invalid request!".to_owned(),
         });
     };
+    let single_request = matches!(payload, OneOrMany::One(_));
+    if !single_request {
+        if using_cookies || using_public_mode {
+            return Err(ClientError {
+                reason: "Batch inserts are only available with API keys.".to_owned(),
+            });
+        }
+        if !batch_allowed {
+            return Err(InsufficientPermission);
+        }
+    }
+    let chunks = payload.normalize();
     if chunks.is_empty() {
         return Err(ClientError {
             reason: "An empty array of links was provided!".to_owned(),
@@ -210,14 +217,6 @@ pub(super) fn add_links_helper(
         return Err(ClientError {
             reason: "More than 2000 links were provided!".to_owned(),
         });
-    }
-    if (using_cookies || using_public_mode) && chunks.len() > 1 {
-        return Err(ClientError {
-            reason: "Batch inserts are only available with API keys.".to_owned(),
-        });
-    }
-    if !batch_allowed && chunks.len() > 1 {
-        return Err(InsufficientPermission);
     }
 
     let allow_capital_letters = config.allow_capital_letters;
