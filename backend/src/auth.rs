@@ -26,7 +26,7 @@ const COOKIE_VALUE_PASSWORD: &str = "chhoto-url-password";
 const COOKIE_VALUE_OIDC: &str = "chhoto-url-oidc";
 
 #[derive(Clone, PartialEq, Eq, Serialize)]
-pub(crate) struct ApiKeyPermissions {
+pub(crate) struct Permissions {
     pub(crate) create: bool,
     pub(crate) read: bool,
     pub(crate) list: bool,
@@ -35,7 +35,7 @@ pub(crate) struct ApiKeyPermissions {
     pub(crate) batch: bool,
     pub(crate) delete: bool,
 }
-impl ApiKeyPermissions {
+impl Permissions {
     pub(crate) const ALL: Self = Self {
         create: true,
         read: true,
@@ -60,7 +60,7 @@ impl ApiKeyPermissions {
 pub(crate) enum Credential {
     Plain(String),
     Argon2(Arc<argon2::PasswordHash>),
-    SHA512(HashMap<Arc<[u8; 64]>, ApiKeyPermissions>),
+    SHA512(HashMap<Arc<[u8; 64]>, Permissions>),
 }
 impl Credential {
     pub(crate) fn parse(
@@ -113,7 +113,7 @@ impl Credential {
                     };
                     match base64_url::decode(&key_str) {
                         Ok(hash) => {
-                            let mut perm = ApiKeyPermissions::NONE;
+                            let mut perm = Permissions::NONE;
                             for p in perm_str.split(',') {
                                 match p {
                                     "create" => perm.create = true,
@@ -122,7 +122,7 @@ impl Credential {
                                     "config" => perm.config = true,
                                     "edit" => perm.edit = true,
                                     "batch" => perm.batch = true,
-                                    "all" => perm = ApiKeyPermissions::ALL,
+                                    "all" => perm = Permissions::ALL,
                                     "delete" => perm.delete = true,
                                     _ => {
                                         return {
@@ -164,7 +164,7 @@ impl Credential {
         &self,
         provided: String,
         permit: Arc<Semaphore>,
-    ) -> Result<ApiKeyPermissions, ()> {
+    ) -> Result<Permissions, ()> {
         let Ok(permit) = acquire_permit(permit).await else {
             warn!("Auth verifier threads are full!");
             return Err(());
@@ -182,9 +182,9 @@ impl Credential {
             .map_err(|e| warn!("Something went wrong while verfying credential: {e}"))
             .map(|b| {
                 if b {
-                    ApiKeyPermissions::ALL
+                    Permissions::ALL
                 } else {
-                    ApiKeyPermissions::NONE
+                    Permissions::NONE
                 }
             }),
             Self::SHA512(map) => {
@@ -194,9 +194,9 @@ impl Credential {
             Self::Plain(value) => {
                 // If hashing is not enabled, use the plaintext API key for matching
                 Ok(if constant_time_eq(value.as_bytes(), provided.as_bytes()) {
-                    ApiKeyPermissions::ALL
+                    Permissions::ALL
                 } else {
-                    ApiKeyPermissions::NONE
+                    Permissions::NONE
                 })
             }
         }
@@ -208,7 +208,7 @@ async fn is_api_ok(
     headers: &HeaderMap,
     api_key: Option<Credential>,
     data: web::Data<AppState>,
-) -> Result<ApiKeyPermissions, JSONResponse> {
+) -> Result<Permissions, JSONResponse> {
     let api_header = headers.get(API_HEADER).and_then(|h| h.to_str().ok());
     // If the api_key environment variable exists
     if let Some(key) = api_key {
@@ -247,13 +247,13 @@ async fn get_key_permissions(
     provided_key: String,
     api_key: Credential,
     permit: Arc<Semaphore>,
-) -> Result<ApiKeyPermissions, String> {
+) -> Result<Permissions, String> {
     // Check if API Key is hashed using Argon2. More algorithms maybe added later.
     let Ok(permissions) = api_key.validate(provided_key, permit).await else {
         warn!("Error verifying API key.");
         return Err("API key validation temporarily unavailable.".to_string());
     };
-    if permissions == ApiKeyPermissions::NONE {
+    if permissions == Permissions::NONE {
         warn!("Incorrect API key was provided.");
         Err("Wrong API key.".to_string())
     } else {
@@ -290,7 +290,7 @@ fn is_cookie_valid(cookie: Cookie, key: &Key) -> bool {
 
 // Enum for auth state
 pub(crate) enum Auth {
-    ValidAPIKey { permissions: ApiKeyPermissions },
+    ValidAPIKey { permissions: Permissions },
     ValidSession,
     NoAuthNeeded,
     None { result: JSONResponse },

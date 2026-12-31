@@ -22,7 +22,7 @@ use tokio::task::spawn_blocking;
 
 use crate::{
     AppState,
-    auth::{ApiKeyPermissions, Auth, gen_cookie},
+    auth::{Auth, Permissions, gen_cookie},
     background::{HitUpdate, acquire_permit},
     database,
     services::{
@@ -119,11 +119,11 @@ async fn whoami(data: web::Data<AppState>, req: HttpRequest, auth: Auth) -> Http
     trace!("Whoami was queried.");
     let config = &data.config;
     let (admin, permissions) = match auth {
-        Auth::ValidSession => (true, ApiKeyPermissions::ALL),
-        Auth::ValidAPIKey { permissions } => (permissions == ApiKeyPermissions::ALL, permissions),
-        Auth::InvalidAPIKey { .. } => (false, ApiKeyPermissions::NONE),
-        Auth::None { .. } => (false, ApiKeyPermissions::NONE),
-        Auth::NoAuthNeeded => (true, ApiKeyPermissions::ALL),
+        Auth::ValidSession => (true, Permissions::ALL),
+        Auth::ValidAPIKey { permissions } => (permissions == Permissions::ALL, permissions),
+        Auth::InvalidAPIKey { .. } => (false, Permissions::NONE),
+        Auth::None { .. } => (false, Permissions::NONE),
+        Auth::NoAuthNeeded => (true, Permissions::ALL),
     };
 
     if Accept::parse(&req)
@@ -141,7 +141,7 @@ async fn whoami(data: web::Data<AppState>, req: HttpRequest, auth: Auth) -> Http
     } else {
         let res = if admin {
             "admin"
-        } else if permissions != ApiKeyPermissions::NONE {
+        } else if permissions != Permissions::NONE {
             "user"
         } else if config.public_mode {
             "public"

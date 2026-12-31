@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use log::warn;
 use serde::{Deserialize, Serialize};
 
-use crate::auth::ApiKeyPermissions;
+use crate::auth::Permissions;
 
 // Error types
 #[derive(Clone)]
@@ -127,7 +127,7 @@ pub(crate) struct GetReqParams {
 #[derive(Serialize)]
 pub(super) struct WhoamiRes {
     pub(super) admin: bool,
-    pub(super) permissions: ApiKeyPermissions,
+    pub(super) permissions: Permissions,
     pub(super) public_mode_enabled: bool,
     pub(super) password_enabled: bool,
     pub(super) oidc_enabled: bool,

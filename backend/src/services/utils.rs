@@ -32,7 +32,7 @@ use url::Url;
 
 use crate::{
     AppState,
-    auth::{ApiKeyPermissions, Auth, Credential},
+    auth::{Auth, Credential, Permissions},
     config::{Config, SlugStyle},
     database::{self, add_links},
     oidc::OidcData,
@@ -598,7 +598,7 @@ pub(super) async fn verify_login(
         password
             .validate(provided_password, permit)
             .await
-            .map(|auth| (auth == ApiKeyPermissions::ALL, true))
+            .map(|auth| (auth == Permissions::ALL, true))
     } else {
         Ok((matches!(auth, Auth::NoAuthNeeded), false))
     })
