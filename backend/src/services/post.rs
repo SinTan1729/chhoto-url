@@ -17,7 +17,7 @@ use crate::{
     services::{
         types::{
             AddLinkResponse,
-            ChhotoError::{self, ClientError, InsufficientPermission, ServerError},
+            ChhotoError::{self, ClientError, NoPermission, ServerError},
             CreatedURL, JSONResponse, LoginReq,
         },
         utils,
@@ -71,7 +71,7 @@ async fn add_links(
             Err(ClientError { reason }) => HttpResponse::Conflict()
                 .content_type(TEXT_PLAIN)
                 .body(reason),
-            Err(ServerError | InsufficientPermission) => HttpResponse::InternalServerError()
+            Err(ServerError | NoPermission) => HttpResponse::InternalServerError()
                 .content_type(TEXT_PLAIN)
                 .body(SERVER_ERROR_RES.to_owned()),
         }
@@ -112,7 +112,7 @@ async fn add_links(
                     StatusCode::BAD_REQUEST,
                     AddLinkResponse::Error(JSONResponse::create(false, &reason)),
                 ),
-                Err(InsufficientPermission) => (
+                Err(NoPermission) => (
                     StatusCode::UNAUTHORIZED,
                     AddLinkResponse::Error(JSONResponse::no_permission()),
                 ),

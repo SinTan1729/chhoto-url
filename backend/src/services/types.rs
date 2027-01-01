@@ -12,7 +12,7 @@ use crate::auth::Permissions;
 #[derive(Clone)]
 pub(crate) enum ChhotoError {
     ServerError,
-    InsufficientPermission,
+    NoPermission,
     ClientError { reason: String },
 }
 

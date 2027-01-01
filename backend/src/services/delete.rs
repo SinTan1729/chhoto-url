@@ -16,7 +16,7 @@ use crate::{
     background::acquire_permit,
     services::{
         types::{
-            ChhotoError::{self, ClientError, InsufficientPermission, ServerError},
+            ChhotoError::{self, ClientError, NoPermission, ServerError},
             JSONResponse,
         },
         utils,
@@ -99,7 +99,7 @@ async fn delete_link(
                     true,
                     deleted_text(shortlink.to_string()).as_str(),
                 )),
-                Err(ServerError | InsufficientPermission) => server_error,
+                Err(ServerError | NoPermission) => server_error,
                 Err(ClientError { reason }) => {
                     HttpResponse::NotFound().json(JSONResponse::create(false, &reason))
                 }

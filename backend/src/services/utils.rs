@@ -37,7 +37,7 @@ use crate::{
     database::{self, add_links},
     oidc::OidcData,
     services::types::{
-        ChhotoError::{self, ClientError, InsufficientPermission, ServerError},
+        ChhotoError::{self, ClientError, NoPermission, ServerError},
         EditURLRequest, GetReqParams, OidcCallbackParams, OneOrMany,
     },
 };
@@ -204,7 +204,7 @@ pub(super) fn add_links_helper(
             });
         }
         if !batch_allowed {
-            return Err(InsufficientPermission);
+            return Err(NoPermission);
         }
     }
     let chunks = payload.normalize();

@@ -14,7 +14,7 @@ use crate::{
     background::acquire_permit,
     database,
     services::types::{
-        ChhotoError::{ClientError, InsufficientPermission, ServerError},
+        ChhotoError::{ClientError, NoPermission, ServerError},
         JSONResponse, LinkInfo,
     },
 };
@@ -59,7 +59,7 @@ async fn expand(req: String, auth: Auth, data: web::Data<AppState>) -> HttpRespo
                     };
                     HttpResponse::Ok().json(body)
                 }
-                Err(ServerError | InsufficientPermission) => server_error,
+                Err(ServerError | NoPermission) => server_error,
                 Err(ClientError { reason }) => {
                     HttpResponse::BadRequest().json(JSONResponse::create(false, &reason))
                 }
